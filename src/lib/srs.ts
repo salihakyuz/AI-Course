@@ -1,3 +1,4 @@
+import { userKey } from './progress';
 // Aralıklı tekrar (SM-2'nin sadeleştirilmiş hâli). Kart durumu bu tarayıcıda saklanır.
 const KEY = 'ai-kurs-srs';
 export type Rec = { due: number; iv: number; ef: number; n: number };
@@ -5,9 +6,9 @@ export type Card = { id: string; mod: string; lessonIds: string[]; q: string; a:
 const DAY = 864e5;
 
 export function loadSrs(): Record<string, Rec> {
-  try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; }
+  try { return JSON.parse(localStorage.getItem(userKey(KEY)) || '{}') || {}; } catch { return {}; }
 }
-export function saveSrs(s: Record<string, Rec>) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
+export function saveSrs(s: Record<string, Rec>) { try { localStorage.setItem(userKey(KEY), JSON.stringify(s)); } catch {} }
 
 // Kart, ait olduğu modülden en az bir ders tamamlanınca açılır.
 export const unlocked = (c: Card, done: Record<string, boolean>) => c.lessonIds.some((id) => done[id]);

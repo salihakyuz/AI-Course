@@ -3,7 +3,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
 import { keymap, EditorView } from '@codemirror/view';
 import { Prec } from '@codemirror/state';
-import { setEx } from '../lib/progress';
+import { setEx, userKey } from '../lib/progress';
 import { useProgress } from '../lib/hooks';
 import Icon from './Icon';
 
@@ -27,7 +27,7 @@ function killWorker() { worker?.terminate(); worker = null; ready = false; }
 const theme = EditorView.theme({ '&': { color: '#E4E8F5', backgroundColor: '#0E1222' }, '.cm-content': { caretColor: '#fff' }, '.cm-activeLine': { backgroundColor: 'rgba(255,255,255,.03)' }, '.cm-activeLineGutter': { backgroundColor: 'transparent', color: '#A8B0C6' }, '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'rgba(125,112,255,.35) !important' } }, { dark: true });
 
 export default function CodeExercise({ ex }: { ex: Exercise }) {
-  const key = 'ai-kurs-code:' + ex.id;
+  const key = userKey('ai-kurs-code:' + ex.id);
   const s = useProgress();
   const [code, setCode] = useState(ex.starter);
   const [tab, setTab] = useState<'code' | 'tests' | 'solution'>('code');

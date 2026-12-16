@@ -1,0 +1,50 @@
+---
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+import '../styles/global.css';
+import Icon from '../components/Icon.astro';
+import LoginPanel from '../components/LoginPanel.tsx';
+import { href, AI_MODS, MCP_REFS } from '../data/catalog';
+const lessons = AI_MODS.reduce((n, m) => n + m.lessons.length, 0);
+const feats = [
+  ['layers', `${AI_MODS.length} modül, ${lessons} ders`, 'Matematikten transformer\'a, LLM eğitiminden RAG ve ajanlara'],
+  ['code', 'Tarayıcıda kod alıştırmaları', 'Python ve NumPy kurulum gerektirmeden, otomatik testlerle'],
+  ['plug', 'MCP eğitimi', 'Model Context Protocol\'ü uygulamalı laboratuvarlarla öğren'],
+  ['chart', 'İlerlemen her cihazda', 'Panel, çalışma serisi, sınav skorları ve tekrar kartları'],
+];
+---
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Giriş · AI Akademi</title>
+  <meta name="description" content="AI Akademi'ye giriş yap: uygulamalı, ücretsiz ve Türkçe yapay zeka mimarisi eğitimi." />
+  <meta name="theme-color" content="#5B4CF5" />
+  <link rel="icon" href={href('favicon.svg')} type="image/svg+xml" />
+  <script is:inline>
+    (() => { try { const t = localStorage.getItem('ai-kurs-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); document.documentElement.dataset.theme = t; } catch {} })();
+  </script>
+</head>
+<body>
+  <main class="auth-page">
+    <section class="auth-pitch" aria-label="AI Akademi hakkında">
+      <a class="brand" href={href('giris/')}>
+        <span class="brand-mark">AI</span>
+        <span><b>AI Akademi</b><small>Yapay zeka mimarisi</small></span>
+      </a>
+      <h1 class="h1">Yapay zekayı mimarisinden öğren.</h1>
+      <p class="muted">Uygulamalı, ücretsiz ve Türkçe bir eğitim: her derste örnekler, kendi elinle çalıştırdığın kod ve ilerlemeni takip eden bir panel.</p>
+      <ul class="auth-feats">
+        {feats.map(([i, t, d]) => <li><span class="ico"><Icon name={i} size={18} /></span><span><b>{t}</b><small>{d}</small></span></li>)}
+      </ul>
+    </section>
+    <section class="card auth-card" aria-labelledby="giris-baslik">
+      <h2 class="h2" id="giris-baslik">Giriş yap</h2>
+      <p class="muted small" style="margin:0 0 20px">Derslere erişmek için bir hesapla devam et. Hesabın yoksa ilk girişte otomatik oluşturulur.</p>
+      <LoginPanel client:load base={href('')} />
+      <p class="faint small" style="margin:20px 0 0">Devam ederek ilerlemenin hesabınla saklanmasını kabul etmiş olursun. Yalnızca adın, e-posta adresin ve profil fotoğrafı bağlantın alınır. Ayrıntılar: <a href={href('gizlilik/')}>Gizlilik</a>.</p>
+    </section>
+  </main>
+</body>
+</html>

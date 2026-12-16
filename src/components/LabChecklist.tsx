@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { setDone } from '../lib/progress';
+import { setDone, userKey } from '../lib/progress';
 import { useProgress } from '../lib/hooks';
 
 // Lab adımları: her adım işaretlenebilir; hepsi bitince ders tamamlandı sayılır.
 export default function LabChecklist({ id, steps }: { id: string; steps: string[] }) {
-  const key = 'ai-kurs-lab:' + id;
+  const key = userKey('ai-kurs-lab:' + id);
   const s = useProgress();
   const [on, setOn] = useState<boolean[]>(() => steps.map(() => false));
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem(key) || '[]'); if (Array.isArray(v)) setOn(steps.map((_, i) => !!v[i])); } catch {} }, []);

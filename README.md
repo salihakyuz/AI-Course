@@ -30,13 +30,16 @@ Her modülde detaylı dersler, çalıştırılabilir kod örnekleri, alıştırm
 
 Haftada 10–12 saat ayırmak üzere planlandı. Kod örnekleri Python 3.11+, PyTorch 2.x ve güncel Hugging Face kütüphaneleri içindir.
 
-## İlerleme takibi
+## Giriş ve ilerleme takibi
 
-- **Hesap gerekmez.** İlerleme (tamamlanan dersler, sınav skorları, proje durumları) tarayıcının `localStorage`'ında saklanır.
-- **İsteğe bağlı bulut senkronu.** Sol menünün altındaki "GitHub ile giriş" ile ilerleme [Supabase](https://supabase.com) üzerinde (AB, İrlanda) saklanır ve cihazlar arasında senkronize edilir.
+- **Derslere erişmek için giriş gerekir:** Google veya GitHub hesabıyla. Giriş yapmamış ziyaretçi her sayfadan `/giris/` sayfasına yönlendirilir; giriş sonrası kaldığı sayfaya döner. Yalnızca giriş ve gizlilik sayfaları herkese açıktır.
+- İlerleme (tamamlanan dersler, geçilen alıştırmalar, sınav skorları, proje durumları) [Supabase](https://supabase.com) üzerinde (AB, İrlanda) saklanır ve cihazlar arasında senkronize edilir.
   - Her değişiklik önce tarayıcıya yazılır, 2 saniye sonra buluta gönderilir.
   - Cihazlar arasında çakışmada ders/proje işaretlerinde **en son değişiklik**, sınavlarda **en yüksek skor** kazanır.
+  - Çıkış yapınca son değişiklikler buluta gönderilir ve bu tarayıcıdaki ilerleme silinir; sonraki girişte buluttan geri gelir.
+  - Yalnızca tarayıcıda tutulan veriler (tekrar kartları, alıştırma kodu, lab adımları) hesap başına ayrı saklanır; aynı tarayıcıdaki başka bir hesap bunları görmez.
   - Hesap menüsünden hesap ve bulut verisi kalıcı olarak silinebilir. Ayrıntılar sitedeki [gizlilik](https://salihakyuz.github.io/AI-Course/gizlilik/) sayfasında.
+- **Not:** Site statik olduğu için giriş kapısı tarayıcı tarafında çalışır. Ders içeriği yayınlanan HTML'in içindedir; kapı, içeriği gizli tutmaz, hesap ve ilerleme takibini zorunlu kılar.
 
 ## Teknik yapı
 
@@ -91,9 +94,10 @@ npm run preview    # derlemeyi yerelde sun
 1. Supabase'te yeni proje oluştur (AB bölgesi önerilir). "Enable RLS automatically" açık, "Grant API access to new tables automatically" kapalı olsun.
 2. **SQL Editor**'de [`supabase/schema.sql`](supabase/schema.sql) dosyasını çalıştır.
 3. GitHub'da **Settings → Developer settings → OAuth Apps** altında uygulama oluştur. Callback URL: `https://<proje>.supabase.co/auth/v1/callback`
-4. Supabase'te **Authentication → Sign In / Providers → GitHub**'ı aç, Client ID ve Secret'ı gir. Yalnızca GitHub kullanılacaksa **Email** sağlayıcısını kapat.
-5. **Authentication → URL Configuration**: Site URL ve Redirect URLs'e sitenin adresini (ve yerel test için `http://localhost:4321/AI-Course/`) ekle.
-6. `src/lib/progress.ts` içindeki `SB_URL` ve `SB_KEY` değerlerini kendi projeninkilerle değiştir.
+4. Supabase'te **Authentication → Sign In / Providers → GitHub**'ı aç, Client ID ve Secret'ı gir.
+5. Google için [Google Cloud Console](https://console.cloud.google.com/)'da **APIs & Services → OAuth consent screen**'i (External) doldur, sonra **Credentials → Create credentials → OAuth client ID** ile **Web application** türünde istemci oluştur. **Authorized redirect URIs**'e `https://<proje>.supabase.co/auth/v1/callback` ekle. Client ID ve Secret'ı Supabase'te **Providers → Google**'a gir. **Email** sağlayıcısını kapat.
+6. **Authentication → URL Configuration**: Site URL ve Redirect URLs'e sitenin adresini (ve yerel test için `http://localhost:4321/AI-Course/`) ekle.
+7. `src/lib/progress.ts` içindeki `SB_URL` ve `SB_KEY` değerlerini kendi projeninkilerle değiştir.
 
 Not: Supabase'in ücretsiz planında 7 gün hiç istek almayan proje duraklatılır; panelden tek tıkla yeniden başlatılabilir.
 

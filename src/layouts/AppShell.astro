@@ -7,8 +7,9 @@ import AuthMenu from '../components/AuthMenu.tsx';
 import SearchPalette from '../components/SearchPalette.tsx';
 import { href } from '../data/catalog';
 
-interface Props { title: string; description?: string; active?: string }
-const { title, description = 'Matematikten transformer\'a, LLM eğitiminden RAG ve ajanlara: uygulamalı, ücretsiz ve Türkçe yapay zeka mimarisi eğitimi.', active = '' } = Astro.props;
+interface Props { title: string; description?: string; active?: string; open?: boolean }
+const { title, description = 'Matematikten transformer\'a, LLM eğitiminden RAG ve ajanlara: uygulamalı, ücretsiz ve Türkçe yapay zeka mimarisi eğitimi.', active = '', open = false } = Astro.props;
+const loginBase = href('giris/');
 const learn = [
   { k: 'panel', t: 'Panel', i: 'home', h: href('') },
   { k: 'tekrar', t: 'Tekrar kartları', i: 'cards', h: href('tekrar/') },
@@ -29,7 +30,7 @@ const tabs = [
 const pageTitle = title === 'AI Akademi' ? 'AI Akademi · Yapay zeka mimarisi eğitimi' : `${title} · AI Akademi`;
 ---
 <!doctype html>
-<html lang="tr">
+<html lang="tr" data-gate={open ? undefined : ''}>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -41,6 +42,20 @@ const pageTitle = title === 'AI Akademi' ? 'AI Akademi · Yapay zeka mimarisi e�
   <meta property="og:title" content={pageTitle} />
   <meta property="og:description" content={description} />
   <meta property="og:type" content="website" />
+  {!open && (
+    <script is:inline define:vars={{ loginBase }}>
+      // Giriş kapısı: oturum yoksa sayfa çizilmeden giriş sayfasına yönlendir.
+      // GitHub/Google dönüşündeki (?code=…) istek geçer; kodu sayfadaki uygulama oturuma çevirir.
+      (() => {
+        const q = location.search + location.hash;
+        if (/[?&#](code|error|error_description)=/.test(q)) return;
+        let ok = false; try { ok = !!JSON.parse(localStorage.getItem('ai-kurs-auth') || 'null')?.rt; } catch {}
+        if (ok) return;
+        document.documentElement.style.visibility = 'hidden';
+        location.replace(loginBase + '?next=' + encodeURIComponent(location.pathname + location.hash));
+      })();
+    </script>
+  )}
   <script is:inline>
     (() => { try { const t = localStorage.getItem('ai-kurs-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); document.documentElement.dataset.theme = t; } catch {} })();
   </script>

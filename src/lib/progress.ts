@@ -3,7 +3,7 @@
 const KEY = 'ai-kurs-v1';
 const SB_URL = 'https://uimjgmjimycrrmyddhcb.supabase.co';
 const SB_KEY = 'sb_publishable_qbDaiLurOfHPI44ltTojoA_ADptcuuw'; // herkese açık anahtar; güvenlik RLS ile sağlanır
-const AKEY = 'ai-kurs-auth', PKEY = 'ai-kurs-pkce';
+const AKEY = 'ai-kurs-auth', PKEY = 'ai-kurs-pkce', OKEY = 'ai-kurs-owner';
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 export type State = {
@@ -14,9 +14,11 @@ export type State = {
   ex: Record<string, boolean>;   // geçilen kod alıştırmaları
   t: Record<string, number>;     // değişiklik zamanları: d:ders, p:proje, x:alıştırma, q:sınav
 };
-type Sess = { at: string; rt: string; exp: number; uid: string; name: string };
+type Sess = { at: string; rt: string; exp: number; uid: string; name: string; prov?: string };
+export type Provider = 'github' | 'google';
+export const PROVIDERS: Record<Provider, string> = { github: 'GitHub', google: 'Google' };
 export type SyncState = 'off' | 'sync' | 'ok' | 'err';
-export type Auth = { name: string; state: SyncState; msg: string } | null;
+export type Auth = { name: string; prov: string; state: SyncState; msg: string } | null;
 
 const empty = (): State => ({ done: {}, quiz: {}, exam: null, proj: {}, ex: {}, t: {} });
 const isBrowser = typeof window !== 'undefined';
@@ -64,10 +66,39 @@ const emit = () => subs.forEach((f) => f());
 function load() {
   try { S = clean(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { S = empty(); }
   try { sess = JSON.parse(localStorage.getItem(AKEY) || 'null'); } catch { sess = null; }
+  if (sess) migrateLocal(sess.uid);
   syncState = sess ? 'sync' : 'off';
   refreshAuth();
 }
-function refreshAuth() { auth = sess ? { name: sess.name, state: syncState, msg: syncMsg } : null; }
+// Yalnızca tarayıcıda tutulan veriler (tekrar kartları, alıştırma kodu, lab adımları) hesap başına ayrı anahtarda durur.
+const LOCAL_ONLY = /^ai-kurs-(srs|code:[a-z0-9-]+|lab:[a-z0-9-]+)$/;
+export function userKey(k: string) {
+  let uid = sess?.uid;
+  if (!uid) try { uid = JSON.parse(localStorage.getItem(AKEY) || 'null')?.uid; } catch {}
+  return uid ? `${k}@${uid}` : k;
+}
+// Eski, hesaba bağlı olmayan anahtarları bu hesabın anahtarlarına taşır (başka hesaba aitse siler).
+function migrateLocal(uid: string) {
+  try {
+    const owner = localStorage.getItem(OKEY);
+    for (const k of Object.keys(localStorage)) {
+      if (!LOCAL_ONLY.test(k)) continue;
+      if (!owner || owner === uid) { const v = localStorage.getItem(k); if (v != null && localStorage.getItem(`${k}@${uid}`) == null) localStorage.setItem(`${k}@${uid}`, v); }
+      localStorage.removeItem(k);
+    }
+    localStorage.setItem(OKEY, uid);
+  } catch {}
+}
+// Bu tarayıcıdaki ilerlemeyi siler; buluttaki kayıt yerinde kalır ve sonraki girişte geri gelir.
+function clearLocal(uid?: string) {
+  S = empty();
+  try {
+    localStorage.removeItem(KEY); localStorage.removeItem(OKEY);
+    if (uid) for (const k of Object.keys(localStorage)) if (k.endsWith('@' + uid) && k.startsWith('ai-kurs-')) localStorage.removeItem(k);
+  } catch {}
+  emit();
+}
+function refreshAuth() { auth = sess ? { name: sess.name, prov: PROVIDERS[sess.prov as Provider] || '', state: syncState, msg: syncMsg } : null; }
 const localSave = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
 export const subscribe = (f: () => void) => { subs.add(f); return () => subs.delete(f); };
@@ -98,16 +129,27 @@ function setSess(s: Sess | null) {
   try { s ? localStorage.setItem(AKEY, JSON.stringify(s)) : localStorage.removeItem(AKEY); } catch {}
   if (!s) { syncState = 'off'; clearTimeout(pushT); pushT = null; }
   refreshAuth(); emit();
+  if (!s) toLogin();
+}
+
+/* ---------------- giriş kapısı ---------------- */
+// Korunan sayfalar <html data-gate> ile işaretlidir (AppShell). Oturum biterse giriş sayfasına dönülür.
+export const loginUrl = (next = location.pathname + location.hash) => `${BASE}/giris/?next=${encodeURIComponent(next)}`;
+function toLogin() { if (isBrowser && document.documentElement.hasAttribute('data-gate')) location.replace(loginUrl()); }
+// Yalnızca bu sitenin içindeki bir yola dönülür (açık yönlendirme olmasın).
+export function safeNext(n: string | null) {
+  if (!n || !n.startsWith(BASE + '/') || n.startsWith('//') || /[\\\s]/.test(n) || n.startsWith(BASE + '/giris')) return BASE + '/';
+  return n;
 }
 function setSync(st: SyncState, msg?: string) { syncState = st; if (msg !== undefined) syncMsg = msg; refreshAuth(); emit(); }
 
-export async function login() {
+export async function login(provider: Provider = 'github', next = location.pathname + location.hash) {
   const v = b64u(crypto.getRandomValues(new Uint8Array(48)).buffer);
   const ch = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
-  sessionStorage.setItem(PKEY, JSON.stringify({ v, next: location.pathname + location.hash }));
+  sessionStorage.setItem(PKEY, JSON.stringify({ v, next: safeNext(next) }));
   // Dönüş adresi her zaman sitenin köküdür (Supabase'te izinli adres); giriş sonrası kaldığın sayfaya dönülür.
   location.href = `${SB_URL}/auth/v1/authorize?` + new URLSearchParams({
-    provider: 'github', redirect_to: location.origin + BASE + '/', code_challenge: ch, code_challenge_method: 's256',
+    provider, redirect_to: location.origin + BASE + '/', code_challenge: ch, code_challenge_method: 's256',
   });
 }
 async function tokenReq(grant: string, body: object): Promise<Sess> {
@@ -115,7 +157,8 @@ async function tokenReq(grant: string, body: object): Promise<Sess> {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.msg || j.error_description || j.message || 'HTTP ' + r.status), { status: r.status });
   const md = j.user?.user_metadata || {};
-  return { at: j.access_token, rt: j.refresh_token, exp: Date.now() + j.expires_in * 1000, uid: j.user.id, name: md.user_name || md.preferred_username || md.name || 'hesap' };
+  const name = md.user_name || md.preferred_username || md.full_name || md.name || (md.email || '').split('@')[0] || 'hesap';
+  return { at: j.access_token, rt: j.refresh_token, exp: Date.now() + j.expires_in * 1000, uid: j.user.id, name, prov: j.user.app_metadata?.provider || sess?.prov };
 }
 async function accessToken() {
   if (!sess) throw new Error('Oturum yok');
@@ -163,13 +206,18 @@ export function sync(): Promise<void> {
   return syncing;
 }
 export async function logout() {
-  if (pushT) await sync();
+  if (!sess) return;
+  // Son değişiklikleri buluta gönder; gönderilemezse kullanıcıya sor, çünkü yerel kopya silinecek.
+  await sync();
+  if (syncState === 'err' && !confirm('Son değişikliklerin buluta gönderilemedi. Çıkış yaparsan bu tarayıcıdaki gönderilmemiş ilerleme silinir. Yine de çıkılsın mı?')) return;
   try { await api('/auth/v1/logout?scope=local', { method: 'POST' }); } catch {}
+  clearLocal();
   setSess(null);
 }
 export async function deleteAccount() {
-  if (!confirm('GitHub ile bağlı hesabın ve buluttaki ilerlemen kalıcı olarak silinecek. Bu tarayıcıdaki ilerleme kalır. Devam edilsin mi?')) return;
-  try { await api('/rest/v1/rpc/delete_me', { method: 'POST', body: '{}' }); setSess(null); syncMsg = ''; alert('Hesabın ve buluttaki verilerin silindi.'); }
+  const uid = sess?.uid;
+  if (!confirm('Hesabın, buluttaki ilerlemen ve bu tarayıcıdaki verilerin (tekrar kartları, alıştırma kodların) kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam edilsin mi?')) return;
+  try { await api('/rest/v1/rpc/delete_me', { method: 'POST', body: '{}' }); clearLocal(uid); syncMsg = ''; alert('Hesabın ve bütün verilerin silindi.'); setSess(null); }
   catch (e: any) { alert('Silinemedi: ' + e.message); }
 }
 
@@ -179,7 +227,7 @@ export function start() {
   if (!isBrowser || started) return; started = true;
   load(); emit();
   // Başka sekmedeki değişiklikleri yansıt.
-  addEventListener('storage', (e) => { if (e.key === KEY || e.key === AKEY) { load(); emit(); } });
+  addEventListener('storage', (e) => { if (e.key === KEY || e.key === AKEY) { load(); emit(); if (e.key === AKEY && !sess) toLogin(); } });
   // Sekme gizlenirken bekleyen değişikliği hemen gönder.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && pushT && sess && Date.now() < sess.exp - 60e3) {
@@ -196,11 +244,20 @@ export function start() {
       sessionStorage.removeItem(PKEY);
       history.replaceState(null, '', location.pathname);
       if (code && st.v) {
-        try { setSess(await tokenReq('pkce', { auth_code: code, code_verifier: st.v })); }
+        try {
+          const s = await tokenReq('pkce', { auth_code: code, code_verifier: st.v });
+          // Bu tarayıcıdaki yerel ilerleme başka bir hesaba aitse yeni hesaba karıştırılmaz.
+          const owner = localStorage.getItem(OKEY);
+          if (owner && owner !== s.uid) { S = empty(); localSave(); emit(); }
+          migrateLocal(s.uid);
+          setSess(s);
+        }
         catch (e: any) { alert('Giriş tamamlanamadı: ' + e.message); }
       } else if (err) alert('Giriş başarısız: ' + err);
-      if (sess) await sync();
-      if (st.next && st.next !== location.pathname) location.replace(st.next);
+      if (!sess) { toLogin(); return; }
+      await sync();
+      const next = safeNext(st.next || null);
+      if (next !== location.pathname) location.replace(next);
       return;
     }
     if (sess) sync();
