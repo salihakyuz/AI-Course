@@ -1,0 +1,113 @@
+---
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+import '../styles/global.css';
+import Icon from '../components/Icon.astro';
+import AuthMenu from '../components/AuthMenu.tsx';
+import SearchPalette from '../components/SearchPalette.tsx';
+import { href } from '../data/catalog';
+
+interface Props { title: string; description?: string; active?: string }
+const { title, description = 'Matematikten transformer\'a, LLM eğitiminden RAG ve ajanlara: uygulamalı, ücretsiz ve Türkçe yapay zeka mimarisi eğitimi.', active = '' } = Astro.props;
+const learn = [
+  { k: 'panel', t: 'Panel', i: 'home', h: href('') },
+  { k: 'tekrar', t: 'Tekrar kartları', i: 'cards', h: href('tekrar/') },
+  { k: 'projeler', t: 'Projeler', i: 'folder', h: href('projeler/') },
+  { k: 'sinav', t: 'Final sınavı', i: 'exam', h: href('sinav/') },
+  { k: 'kaynaklar', t: 'Kaynaklar', i: 'library', h: href('kaynaklar/') },
+];
+const tracks = [
+  { k: 'dersler', t: 'Yapay zeka mimarisi', i: 'layers', h: href('dersler/') },
+  { k: 'mcp', t: 'MCP eğitimi', i: 'plug', h: href('mcp/'), badge: 'Yeni' },
+];
+const tabs = [
+  { k: 'panel', t: 'Panel', i: 'home', h: href('') },
+  { k: 'dersler', t: 'Dersler', i: 'book', h: href('dersler/') },
+  { k: 'tekrar', t: 'Tekrar', i: 'cards', h: href('tekrar/') },
+  { k: 'mcp', t: 'MCP', i: 'plug', h: href('mcp/') },
+];
+const pageTitle = title === 'AI Akademi' ? 'AI Akademi · Yapay zeka mimarisi eğitimi' : `${title} · AI Akademi`;
+---
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>{pageTitle}</title>
+  <meta name="description" content={description} />
+  <meta name="theme-color" content="#5B4CF5" />
+  <link rel="icon" href={href('favicon.svg')} type="image/svg+xml" />
+  <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+  <meta property="og:title" content={pageTitle} />
+  <meta property="og:description" content={description} />
+  <meta property="og:type" content="website" />
+  <script is:inline>
+    (() => { try { const t = localStorage.getItem('ai-kurs-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); document.documentElement.dataset.theme = t; } catch {} })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#icerik">İçeriğe geç</a>
+  <div class="shell">
+    <aside class="side" id="side" aria-label="Ana menü">
+      <a class="brand" href={href('')}>
+        <span class="brand-mark">AI</span>
+        <span><b>AI Akademi</b><small>Yapay zeka mimarisi</small></span>
+      </a>
+      <nav class="nav-group" aria-label="Öğren">
+        <span class="overline">Öğren</span>
+        {learn.map((n) => (
+          <a class="nav-item" href={n.h} aria-current={active === n.k ? 'page' : undefined}><Icon name={n.i} />{n.t}</a>
+        ))}
+      </nav>
+      <nav class="nav-group" aria-label="Eğitimler">
+        <span class="overline">Eğitimler</span>
+        {tracks.map((n) => (
+          <a class="nav-item" href={n.h} aria-current={active === n.k ? 'page' : undefined}><Icon name={n.i} />{n.t}{n.badge && <span class="tag tag-mcp badge">{n.badge}</span>}</a>
+        ))}
+      </nav>
+      <div class="side-foot"><AuthMenu client:idle /></div>
+    </aside>
+    <div class="scrim" data-close-nav></div>
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" type="button" data-open-nav aria-label="Menüyü aç" aria-controls="side"><Icon name="menu" /></button>
+        <a class="brand m-brand" href={href('')}><span class="brand-mark">AI</span><b>AI Akademi</b></a>
+        <button class="search-btn" type="button" data-search aria-label="Ara"><Icon name="search" size={18} /><span>Ders, kavram veya alıştırma ara…</span><span class="kbd">⌘K</span></button>
+        <span class="spacer"></span>
+        <button class="icon-btn" type="button" id="theme" aria-label="Temayı değiştir"><Icon name="moon" /></button>
+      </header>
+      <main id="icerik" class="content">
+        <slot />
+      </main>
+    </div>
+  </div>
+  <nav class="tabbar" aria-label="Hızlı geçiş">
+    {tabs.map((n) => (<a href={n.h} aria-current={active === n.k ? 'page' : undefined}><Icon name={n.i} size={22} />{n.t}</a>))}
+    <a href="#" data-open-nav role="button"><Icon name="menu" size={22} />Daha</a>
+  </nav>
+  <SearchPalette client:idle base={href('')} />
+  <script>
+    const b = document.body;
+    document.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('[data-open-nav]')) { e.preventDefault(); b.classList.add('nav-open'); (document.querySelector('#side a') as HTMLElement)?.focus(); }
+      else if (t.closest('[data-close-nav]')) b.classList.remove('nav-open');
+    });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') b.classList.remove('nav-open'); });
+    // Kod bloklarındaki "Kopyala" düğmeleri
+    document.addEventListener('click', (e) => {
+      const c = (e.target as HTMLElement).closest('[data-copy]') as HTMLButtonElement | null; if (!c) return;
+      const pre = c.closest('.codebox')?.querySelector('pre');
+      navigator.clipboard?.writeText(pre?.textContent || '').then(() => { c.textContent = 'Kopyalandı'; setTimeout(() => (c.textContent = 'Kopyala'), 1500); }, () => { c.textContent = 'Kopyalanamadı'; });
+    });
+    const btn = document.getElementById('theme')!;
+    const paint = () => { const d = document.documentElement.dataset.theme === 'dark'; btn.setAttribute('aria-pressed', String(d)); btn.title = d ? 'Açık temaya geç' : 'Koyu temaya geç'; };
+    btn.addEventListener('click', () => {
+      const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = n; try { localStorage.setItem('ai-kurs-theme', n); } catch {}
+      paint();
+    });
+    paint();
+  </script>
+</body>
+</html>

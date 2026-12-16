@@ -1,0 +1,81 @@
+---
+title: "Konum bilgisi: sinüzoidal, öğrenilen, RoPE"
+minutes: 16
+summary: Attention neden sıradan habersizdir; sinüzoidal kodlama ve RoPE'un göreli konum özelliği sayısal örnekle.
+cards:
+  - q: RoPE'da iki vektörün nokta çarpımı neye bağlıdır?
+    a: Yalnızca konumlarının farkına (m − n); mutlak konumlara değil.
+  - q: Öğrenilen mutlak konum gömmelerinin temel sınırlaması nedir?
+    a: Eğitimde görülen en uzun konumun ötesine genelleyemez.
+---
+import LegacyBody from '../../../components/LegacyBody.astro';
+import Callout from '../../../components/Callout.astro';
+import Takeaways from '../../../components/Takeaways.astro';
+import Check from '../../../components/Check.tsx';
+
+<Callout type="info" title="Bu derste">
+Attention'ın kelime sırasını neden kendiliğinden göremediğini, bunu çözen üç yaklaşımı ve bugün baskın olan RoPE'un neden "göreli" konum verdiğini somut bir hesapla göreceksin. Sağdaki alıştırmada orijinal makalenin sinüzoidal kodlamasını yazacaksın.
+</Callout>
+
+<LegacyBody id="transformer-3" />
+
+## RoPE'un sezgisi: döndür ve karşılaştır
+
+İki boyutlu bir vektör düşün. RoPE, m. konumdaki bir sorguyu m·θ açısıyla döndürür. θ = 30° olsun:
+
+<div class="tw">
+
+| Sorgu konumu | Anahtar konumu | Sorgu açısı | Anahtar açısı | Nokta çarpım |
+|---|---|---|---|---|
+| 2 | 1 | 60° | 30° | cos 30° = 0,866 |
+| 5 | 4 | 150° | 120° | cos 30° = 0,866 |
+| 9 | 3 | 270° | 90° | cos 180° = −1 |
+
+</div>
+
+(q = k = `[1, 0]` alındı.) İlk iki satırda mutlak konumlar farklı ama aradaki mesafe aynı (1), bu yüzden skor da aynı. Model "3. kelime" yerine "bir önceki kelime" gibi göreli ilişkileri öğrenir. Gerçek modellerde vektör çok boyutludur; boyut çiftleri farklı hızlarda (farklı θ'larla) döner: hızlı dönenler yakın ilişkileri, yavaş dönenler uzak ilişkileri kodlar.
+
+```python
+import numpy as np
+
+def rope(x, pos, base=10000):
+    """x: (d,) vektörü; her boyut çiftini pos · θ_i açısıyla döndürür."""
+    d = x.shape[-1]
+    theta = base ** (-np.arange(0, d, 2) / d)        # (d/2,) farklı hızlar
+    a = pos * theta
+    x1, x2 = x[0::2], x[1::2]
+    out = np.empty_like(x)
+    out[0::2] = x1 * np.cos(a) - x2 * np.sin(a)
+    out[1::2] = x1 * np.sin(a) + x2 * np.cos(a)
+    return out
+
+q, k = np.random.randn(8), np.random.randn(8)
+print(rope(q, 5) @ rope(k, 3))     # konum farkı 2
+print(rope(q, 12) @ rope(k, 10))   # konum farkı yine 2: aynı sonuç
+```
+
+<Check client:visible
+  q="RoPE hangi vektörlere uygulanır?"
+  o={["Yalnızca gömme vektörlerine, bloklardan önce", "Her katmanda Q ve K vektörlerine", "Yalnızca V vektörlerine", "LM head çıktısına"]}
+  a={1}
+  e="RoPE her attention katmanında Q ve K'ye uygulanır; böylece konum bilgisi doğrudan skorlara girer. V'ye uygulanmaz."
+/>
+
+## Sık yapılan hatalar
+
+- **Konum bilgisini V'ye de eklemek.** RoPE yalnızca skorları etkilemek için Q ve K'yi döndürür.
+- **Sinüzoidal kodlamada sin ve cos'u karıştırmak.** Çift indeksler sin, tek indeksler cos alır. Sağdaki testler `pos = 0` satırının `[0, 1, 0, 1, …]` olmasını bekler.
+- **Eğitimden uzun bağlamın "kendiliğinden" çalışacağını sanmak.** RoPE'lu modeller de eğitim uzunluğunun ötesinde bozulur; konum interpolasyonu ve YaRN gibi teknikler ve kısa bir ek eğitim gerekir.
+
+<Check client:visible
+  q="Konum kodlaması ve maske olmadan 'Ali Ayşe'yi gördü' cümlesindeki token'ları karıştırırsan, attention çıktıları ne olur?"
+  o={["Tamamen farklı değerler çıkar", "Aynı vektörler çıkar, yalnızca sıraları karışır", "Model hata verir", "Bütün çıktılar sıfır olur"]}
+  a={1}
+  e="Self-attention permütasyona eşdeğerdir: girdiyi karıştırmak çıktıyı da aynı şekilde karıştırır. Model hangi kelimenin önce geldiğini bilemez."
+/>
+
+<Takeaways>
+- Attention kendiliğinden sıra bilmez; konum bilgisi eklenmelidir.
+- Sinüzoidal: sabit sin/cos. Öğrenilen: konum başına vektör. RoPE: Q ve K'yi konumla orantılı döndürür.
+- RoPE'da skor yalnızca göreli mesafeye bağlıdır; bugünün açık modellerinin çoğu bunu kullanır.
+</Takeaways>

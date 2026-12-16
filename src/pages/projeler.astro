@@ -1,0 +1,25 @@
+---
+import AppShell from '../layouts/AppShell.astro';
+import ProjStatus from '../components/ProjStatus.tsx';
+import { PROJ } from '../data/catalog';
+---
+<AppShell title="Projeler" active="projeler">
+  <div class="page-head">
+    <h1 class="h1">Projeler</h1>
+    <p class="muted" style="margin:0;max-width:72ch">Öğrendiğini kalıcı yapan şey projelerdir. On proje, kolaydan bitirme projesine doğru sıralandı ve her biri ilgili modülleri pekiştiriyor. Projeleri modüllerle paralel yürüt; Modül 4'ten sonra en az bir proje bitmiş olmalı.</p>
+  </div>
+  <div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">
+    {(PROJ as any[]).map((p) => (
+      <article class="card proj stack" style="gap:6px">
+        <div class="row" style="justify-content:space-between"><span class="tag tag-accent">{p.lvl}</span><span class="faint small">{p.m}</span></div>
+        <h2 class="h3" style="margin-top:6px">{p.t}</h2>
+        <p>{p.g}</p>
+        <h4>Adımlar</h4><ol>{p.s.map((x: string) => <li>{x}</li>)}</ol>
+        <h4>Teknolojiler</h4><p>{p.st}</p>
+        <h4>Kabul kriterleri</h4><ul>{p.k.map((x: string) => <li>{x}</li>)}</ul>
+        <h4>Genişletme</h4><p>{p.x}</p>
+        <ProjStatus client:visible id={p.id} />
+      </article>
+    ))}
+  </div>
+</AppShell>

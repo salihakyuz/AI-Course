@@ -1,0 +1,22 @@
+---
+import AppShell from '../layouts/AppShell.astro';
+import { RES } from '../data/catalog';
+const map = [['0–1', '3Blue1Brown, Karpathy micrograd videosu, d2l.ai 2–5. bölümler'], ['2–3', 'The Illustrated Transformer, Attention Is All You Need, CS224N transformer dersi'], ['4', 'Karpathy "Let\'s build GPT" ve nanoGPT, Chinchilla makalesi, CS336'], ['5', 'LoRA ve DPO makaleleri, Hugging Face LLM Course ince ayar bölümleri'], ['6–7', 'HNSW makalesi, FAISS dokümantasyonu, RAG makalesi'], ['8', 'Kullandığın model sağlayıcısının araç kullanımı belgeleri ve MCP spesifikasyonu']];
+---
+<AppShell title="Kaynaklar" active="kaynaklar">
+  <div class="page-head">
+    <h1 class="h1">Kaynaklar</h1>
+    <p class="muted" style="margin:0;max-width:72ch">Kursu tamamlayan birincil kaynaklar. Makaleleri ilgili modülü bitirdikten sonra oku: önce özet ve şekiller, sonra yöntem bölümü.</p>
+  </div>
+  <div class="cards">
+    {(RES as any[]).map(([h, l]) => (
+      <section class="card stack" style="gap:8px"><h2 class="h3">{h}</h2>
+        <ul style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px">{l.map(([t, u]: string[]) => <li><a href={u} target="_blank" rel="noopener">{t}</a></li>)}</ul>
+      </section>
+    ))}
+  </div>
+  <section class="card prose" style="margin-top:24px">
+    <h2 style="margin-top:0">Modül–kaynak eşleşmesi</h2>
+    <div class="tw"><table><thead><tr><th>Modül</th><th>Önerilen kaynak</th></tr></thead><tbody>{map.map(([m, r]) => <tr><td>{m}</td><td>{r}</td></tr>)}</tbody></table></div>
+  </section>
+</AppShell>

@@ -1,0 +1,87 @@
+---
+title: "Self-attention: Q, K, V"
+minutes: 18
+summary: Scaled dot-product attention'ı formülden koda; elle hesaplanmış küçük bir örnek ve etkileşimli görselleştirme.
+cards:
+  - q: Attention formülünü yaz.
+    a: softmax(QKᵀ / √d_k) · V
+  - q: Nedensel maskeyi softmax'tan önce mi sonra mı uygularsın, neden?
+    a: Önce. Skorlara −∞ (veya −1e9) yazılır; softmax sonrası bu konumların ağırlığı 0 olur ve satırlar yine 1'e toplanır.
+---
+import LegacyBody from '../../../components/LegacyBody.astro';
+import Callout from '../../../components/Callout.astro';
+import Takeaways from '../../../components/Takeaways.astro';
+import Check from '../../../components/Check.tsx';
+import Attention from '../../../components/demos/Attention.tsx';
+
+<Callout type="info" title="Bu derste">
+Attention'ın üç rolünü (sorgu, anahtar, değer) sezgiyle ve formülle öğrenecek, üç token'lık bir örneği elle hesaplayacak, sonra sağdaki editörde attention'ı NumPy ile kendin yazacaksın. Testler kodunu referans uygulamayla karşılaştırır.
+</Callout>
+
+<LegacyBody id="transformer-1" />
+
+## Elle hesaplanmış örnek
+
+Üç token düşün: **kedi, süt, içti**. Başlık boyutu d<sub>k</sub> = 2 olsun. Öğrenilmiş izdüşümlerden sonra şu matrisleri elde ettiğimizi varsayalım (Q ve K'yi basitlik için aynı seçtik):
+
+<div class="tw">
+
+| Token | q = k | v |
+|---|---|---|
+| kedi | `[1, 0]` | `[1, 0]` |
+| süt | `[0, 1]` | `[0, 2]` |
+| içti | `[1, 1]` | `[1, 1]` |
+
+</div>
+
+**1. Skorlar ve ölçekleme.** "içti" token'ının sorgusu `[1, 1]`. Her anahtarla nokta çarpımı: kedi → 1, süt → 1, içti → 2. √2'ye bölünce: `[0,707, 0,707, 1,414]`.
+
+**2. Softmax.** `exp` değerleri 2,03, 2,03 ve 4,11; toplam 8,17. Ağırlıklar: **`[0,248, 0,248, 0,503]`**. "içti", dikkatinin yarısını kendine, kalanını eşit olarak özneye ve nesneye veriyor.
+
+**3. Değerlerin ağırlıklı ortalaması.** 0,248·`[1, 0]` + 0,248·`[0, 2]` + 0,503·`[1, 1]` = **`[0,752, 1,000]`**.
+
+Bütün satırlar için sonuç:
+
+<div class="tw">
+
+| Sorgu | Ağırlıklar (kedi, süt, içti) | Çıktı |
+|---|---|---|
+| kedi | 0,401 · 0,198 · 0,401 | `[0,802, 0,797]` |
+| süt | 0,198 · 0,401 · 0,401 | `[0,599, 1,203]` |
+| içti | 0,248 · 0,248 · 0,503 | `[0,752, 1,000]` |
+
+</div>
+
+Her çıktı, o token'ın bağlamdan topladığı bilginin bir karışımıdır. Bir sonraki katman bu karışımlar üzerinde çalışır.
+
+<Check client:visible
+  q="Yukarıdaki örnekte nedensel maske uygulasaydık, 'kedi' satırının ağırlıkları ne olurdu?"
+  o={["0,401 · 0,198 · 0,401", "1 · 0 · 0", "0,333 · 0,333 · 0,333", "0 · 0 · 1"]}
+  a={1}
+  e="İlk token yalnızca kendini görebilir. Maskelenen iki skor −∞ olur; softmax bütün ağırlığı kalan tek konuma verir."
+/>
+
+## Kendin gör
+
+Aşağıdaki görselleştirmede bir token seçerek onun dikkatini nasıl dağıttığını izle; nedensel maskeyi açıp kapatarak satırların nasıl yeniden normalize edildiğine bak.
+
+<Attention client:visible />
+
+## Sık yapılan hatalar
+
+- **Softmax'ı yanlış eksende almak.** Her **satır** (bir sorgu) bütün anahtarlar üzerinde bir dağılımdır: `axis=-1`. Sütun boyunca alınan softmax, testlerde değerlerin tutmamasına yol açar.
+- **Maskeyi softmax'tan sonra uygulamak.** Ağırlıkları sonradan sıfırlamak satır toplamlarını 1'in altına düşürür. Maske skorlara, softmax'tan önce uygulanır.
+- **√d<sub>k</sub> ölçeklemesini unutmak.** Küçük örneklerde fark edilmez ama büyük d<sub>k</sub>'da softmax doyar ve eğitim durur.
+
+<Check client:visible
+  q="Q, K ve V aynı girdiden (x) üretiliyorsa buna ne denir?"
+  o={["Çapraz attention (cross-attention)", "Self-attention", "Seyrek attention", "Doğrusal attention"]}
+  a={1}
+  e="Q, K ve V aynı dizinin izdüşümleri olduğunda dizi kendine bakar: self-attention. Çapraz attention'da Q bir diziden, K ve V başka bir diziden gelir."
+/>
+
+<Takeaways>
+- Q "ne arıyorum", K "bende ne var", V "seçilirsem ne veririm" sorusunun cevabıdır.
+- `softmax(QKᵀ / √d_k) · V`: skor → ölçekle → (maske) → satır bazında softmax → değerlerin ağırlıklı ortalaması.
+- Şekiller: `(T, d_k) · (d_k, T) = (T, T)` ve `(T, T) · (T, d_v) = (T, d_v)`.
+</Takeaways>

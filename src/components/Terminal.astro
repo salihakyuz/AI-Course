@@ -1,0 +1,11 @@
+---
+// Statik terminal görünümü. lines: "$ komut", "> çıktı", "✓ başarılı çıktı"
+interface Props { lines: string[]; title?: string }
+const { lines, title } = Astro.props;
+---
+<div class="term" role="figure" aria-label={title || 'Terminal örneği'}>
+  <div class="dots" aria-hidden="true"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+  {lines.map((l) => l.startsWith('$ ') ? <div><span class="p">$</span> {l.slice(2)}</div>
+    : l.startsWith('✓ ') ? <div class="ok">{l}</div>
+    : <div class="o">{l.replace(/^> /, '')}</div>)}
+</div>

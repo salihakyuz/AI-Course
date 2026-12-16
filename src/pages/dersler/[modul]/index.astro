@@ -1,0 +1,15 @@
+---
+import ModulePage from '../../../components/ModulePage.astro';
+import { AI_MODS, MODS } from '../../../data/catalog';
+
+export function getStaticPaths() {
+  let wk = 0;
+  return AI_MODS.map((mod, i) => {
+    const raw: any = (MODS as any[])[i];
+    const weeks = `${raw.w} hafta (H${wk + 1}–${wk + raw.w})`; wk += raw.w;
+    return { params: { modul: mod.id }, props: { mod, raw, prev: AI_MODS[i - 1], next: AI_MODS[i + 1], weeks } };
+  });
+}
+const { mod, raw, prev, next, weeks } = Astro.props;
+---
+<ModulePage mod={mod} raw={raw} prev={prev} next={next} weeks={weeks} active="dersler" />

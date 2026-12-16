@@ -1,0 +1,68 @@
+---
+import AppShell from '../layouts/AppShell.astro';
+import Icon from './Icon.astro';
+import { ModuleLessons, ModuleProgress } from './LessonNav.tsx';
+import Quiz from './Quiz.tsx';
+import Attention from './demos/Attention.tsx';
+import Sampling from './demos/Sampling.tsx';
+import Chunking from './demos/Chunking.tsx';
+import type { ModRef } from '../data/catalog';
+
+interface Props { mod: ModRef; raw: any; prev?: ModRef; next?: ModRef; active: string; weeks?: string }
+const { mod, raw, prev, next, active, weeks } = Astro.props;
+const isMcp = mod.track === 'mcp';
+const lite = mod.lessons.map((l) => ({ id: l.id, title: l.title, href: l.href, n: l.n, minutes: l.minutes }));
+const total = mod.lessons.reduce((a, l) => a + l.minutes, 0);
+---
+<AppShell title={`${isMcp ? 'MCP ' : ''}Modül ${mod.no}: ${mod.title}`} active={active} description={raw.goal}>
+  <div class="page-head">
+    <a class="btn btn-ghost btn-sm" style="align-self:flex-start" href={isMcp ? mod.href.replace(/[^/]+\/$/, '') : mod.href.replace(/[^/]+\/$/, '')}><Icon name="back" size={15} />{isMcp ? 'MCP eğitimi' : 'Bütün modüller'}</a>
+  </div>
+  <section class={`hero ${isMcp ? 'mcp' : ''}`}>
+    <div class="stack">
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <span class={`tag ${isMcp ? 'tag-mcp' : 'tag-accent'}`}>{isMcp ? 'MCP · ' : ''}Modül {mod.no}</span>
+        {weeks && <span class="tag">{weeks}</span>}
+        <span class="tag">{mod.lessons.length} ders · ~{total} dk</span>
+        <span class="tag">{raw.Q.length} soruluk sınav</span>
+      </div>
+      <h1 class="display">{mod.title}</h1>
+      <p class="lead" style="margin:0">{raw.goal}</p>
+      <div style="max-width:420px"><ModuleProgress client:load ids={mod.lessons.map((l) => l.id)} quizKey={mod.quizKey} track={mod.track} /></div>
+    </div>
+    <div class="card stack" style="gap:10px">
+      <span class="overline">Bu modülün sonunda</span>
+      <ul style="margin:0;padding-left:1.2em;color:var(--text-2);display:flex;flex-direction:column;gap:6px">{raw.out.map((o: string) => <li>{o}</li>)}</ul>
+    </div>
+  </section>
+
+  <div class="grid" style="grid-template-columns:minmax(0,1fr);gap:24px;margin-top:24px">
+    <section class="card">
+      <h2 class="h2" style="margin-bottom:8px">Dersler</h2>
+      <ModuleLessons client:load lessons={lite} modNo={mod.no} />
+    </section>
+
+    {raw.demo === 'attn' && <Attention client:visible />}
+    {raw.demo === 'samp' && <Sampling client:visible />}
+    {raw.demo === 'chunk' && <Chunking client:visible />}
+
+    {raw.ex && raw.ex.length > 0 && (
+      <section class="card">
+        <h2 class="h2">Ek alıştırmalar</h2>
+        <p class="muted" style="margin:6px 0 12px">Kendi ortamında (Jupyter, VS Code veya Colab) yapacağın açık uçlu çalışmalar. En az ikisini bitirmeden sınava geçme.</p>
+        <ol style="margin:0;padding-left:1.3em;color:var(--text-2);display:flex;flex-direction:column;gap:8px">{raw.ex.map((e: string) => <li set:html={e} />)}</ol>
+      </section>
+    )}
+
+    <section class="card" id="sinav">
+      <h2 class="h2">Modül {mod.no} sınavı</h2>
+      <p class="muted" style="margin:6px 0 20px">Geçme notu %70. Her cevaptan sonra açıklamayı oku: yanlışların nedenini anlamak, doğru cevaptan daha öğreticidir. En iyi skorun panelde görünür.</p>
+      <Quiz client:visible qs={raw.Q} quizKey={mod.quizKey} />
+    </section>
+
+    <nav class="row" style="justify-content:space-between;flex-wrap:wrap" aria-label="Modüller arası geçiş">
+      {prev ? <a class="btn btn-secondary" href={prev.href}><Icon name="back" size={16} />{prev.no}. {prev.short}</a> : <span />}
+      {next && <a class="btn btn-secondary" href={next.href}>{next.no}. {next.short}<Icon name="arrow" size={16} /></a>}
+    </nav>
+  </div>
+</AppShell>

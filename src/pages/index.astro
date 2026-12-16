@@ -1,0 +1,18 @@
+---
+import AppShell from '../layouts/AppShell.astro';
+import Dashboard from '../components/Dashboard.tsx';
+import { AI_MODS, MCP_REFS, lite, quizCards, href } from '../data/catalog';
+const ids = AI_MODS.map((m) => m.id);
+---
+<AppShell title="AI Akademi" active="panel">
+  <script is:inline define:vars={{ ids, base: href('') }}>
+    // Eski tek sayfalık sürümün adresleri (#transformer, #projeler…) yeni sayfalara yönlenir.
+    (() => {
+      const h = location.hash.slice(1); if (!h) return;
+      const map = { 'yol-haritasi': '', projeler: 'projeler/', sinav: 'sinav/', kaynaklar: 'kaynaklar/', gizlilik: 'gizlilik/' };
+      if (ids.includes(h)) location.replace(base + 'dersler/' + h + '/');
+      else if (h in map && map[h]) location.replace(base + map[h]);
+    })();
+  </script>
+  <Dashboard client:load ai={lite(AI_MODS)} mcp={lite(MCP_REFS)} cards={quizCards()} base={href('')} />
+</AppShell>

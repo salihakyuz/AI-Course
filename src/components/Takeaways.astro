@@ -1,0 +1,5 @@
+---
+interface Props { title?: string }
+const { title = 'Akılda kalsın' } = Astro.props;
+---
+<div class="takeaways"><span class="overline" style="color:var(--success)">{title}</span><slot /></div>

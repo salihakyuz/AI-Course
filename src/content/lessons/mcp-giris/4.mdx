@@ -1,0 +1,125 @@
+---
+title: "Protokol: JSON-RPC ve taşıma katmanı"
+minutes: 16
+summary: JSON-RPC 2.0 mesajları, 2026-07-28 sürümünün durumsuz yapısı, server/discover, stdio ve Streamable HTTP.
+cards:
+  - q: JSON-RPC'de bir isteği bildirimden (notification) ayıran nedir?
+    a: İstekte id alanı vardır ve yanıt beklenir; bildirimde id yoktur ve yanıt gelmez.
+  - q: Bilinmeyen bir araç çağrıldığında sunucu ne döndürmelidir?
+    a: "JSON-RPC hatası: code -32602 (Unknown tool)."
+  - q: Streamable HTTP'de hangi başlıklar yönlendirme için kullanılır?
+    a: MCP-Protocol-Version, Mcp-Method ve (tools/call için) Mcp-Name.
+---
+import Callout from '../../../components/Callout.astro';
+import Takeaways from '../../../components/Takeaways.astro';
+import Check from '../../../components/Check.tsx';
+import RpcPlayground from '../../../components/RpcPlayground.tsx';
+
+<Callout type="mcp" title="Bu derste">
+Bir MCP konuşmasını satır satır okumayı öğreneceksin: hangi mesajlar gider, yanıtlar ve hatalar nasıl görünür, mesajlar nasıl taşınır. Ardından aşağıdaki oyun alanında istekleri kendin gönderecek, sağdaki editörde de küçük bir sunucunun mesaj işleyicisini Python ile yazacaksın.
+</Callout>
+
+## JSON-RPC 2.0 temelleri
+
+MCP'deki bütün mesajlar JSON-RPC 2.0 biçimindedir. Üç tür mesaj vardır:
+
+- **İstek:** `jsonrpc`, `id`, `method` ve isteğe bağlı `params` içerir. Bir yanıt beklenir.
+- **Yanıt:** Aynı `id` ile döner ve ya `result` ya da `error` içerir; ikisini birden asla içermez.
+- **Bildirim:** `id` içermez; yanıt beklenmez (örneğin "araç listem değişti" haberi).
+
+Standart hata kodları: `-32700` geçersiz JSON, `-32600` geçersiz istek, `-32601` bilinmeyen yöntem, `-32602` geçersiz parametre (bilinmeyen araç dahil).
+
+## Bir konuşma: keşfet, listele, çağır
+
+**1. Keşif.** İstemci önce sunucunun neleri desteklediğini sorar:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "server/discover",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { "name": "claude-code", "version": "2.1" },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+```
+
+Sunucu desteklediği sürümleri, yeteneklerini (`tools`, `resources`…) ve kimliğini döndürür.
+
+**2. Listeleme.** `tools/list` araçları adları, açıklamaları ve girdi şemalarıyla verir. Host bu listeyi modele araç tanımları olarak sunar.
+
+**3. Çağırma.** Model `hava_durumu` aracını kullanmaya karar verince istemci şunu gönderir:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": { "name": "hava_durumu", "arguments": { "sehir": "İzmir" } }
+}
+```
+
+Yanıt, modelin okuyacağı içerik bloklarıdır:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "result": {
+    "resultType": "complete",
+    "content": [{ "type": "text", "text": "İzmir: 18°C, güneşli" }]
+  }
+}
+```
+
+<Callout type="info" title="2026-07-28 sürümünde ne değişti?">
+Önceki sürümlerde bağlantı bir `initialize` el sıkışmasıyla başlıyor, sürüm ve yetenekler bir kez pazarlık ediliyor ve oturum boyunca saklanıyordu. Yeni sürümde protokol **durumsuzdur**: her istek, sürümü ve istemci yeteneklerini `_meta` içinde taşır; ön keşif için `server/discover` vardır ve HTTP taşımasında protokol düzeyinde oturum yoktur. Eski ve yeni sunucular bir süre birlikte yaşayacak; istemciler her ikisiyle de konuşabilecek şekilde tasarlanıyor.
+</Callout>
+
+## İki tür hata
+
+Bu ayrım, ajanların kendini düzeltebilmesi için çok önemli:
+
+<div class="tw">
+
+| Durum | Nasıl bildirilir? | Neden? |
+|---|---|---|
+| Bilinmeyen araç, bozuk istek | JSON-RPC `error` (ör. `-32602`) | Modelin düzeltebileceği bir şey değil |
+| Eksik veya geçersiz argüman, API hatası, iş kuralı ihlali | `result` içinde `isError: true` ve açıklayıcı metin | Model mesajı okuyup argümanları düzeltebilir ve yeniden deneyebilir |
+
+</div>
+
+<Check client:visible
+  q="Model 'hava_durumu' aracını sehir argümanı olmadan çağırdı. Sunucu ne döndürmeli?"
+  o={["JSON-RPC hatası -32601", "JSON-RPC hatası -32602", "result içinde isError: true ve 'sehir gerekli' açıklaması", "Hiçbir şey; isteği yok saymalı"]}
+  a={2}
+  e="Geçersiz argümanlar araç yürütme hatasıdır: modelin görüp düzeltebilmesi için result içinde isError: true ile bildirilir."
+/>
+
+## Kendin dene
+
+<RpcPlayground client:visible />
+
+## Taşıma katmanı
+
+**stdio:** Host sunucuyu bir alt süreç olarak başlatır. Mesajlar stdin ve stdout üzerinden, her satırda bir JSON olacak şekilde akar. Sunucu stdout'a protokol dışında hiçbir şey yazmamalıdır; günlükler stderr'e gider. (Yerel sunucu yazarken en sık yapılan hata, bir `print` ile stdout'u kirletmektir.)
+
+**Streamable HTTP:** İstemci her mesajı tek bir uç noktaya (ör. `/mcp`) `POST` ile gönderir. Sunucu yanıtı düz JSON olarak ya da uzun işler için bir olay akışı (SSE) olarak döndürebilir. Yeni sürümde her istek `MCP-Protocol-Version` ve `Mcp-Method` başlıklarını taşır (araç çağrılarında `Mcp-Name` de); böylece ağ geçitleri gövdeyi açmadan yönlendirme yapabilir. Kimlik doğrulama için her istekte `Authorization: Bearer …` başlığı gönderilir.
+
+<Check client:visible
+  q="stdio taşımasıyla çalışan Python sunucun hata ayıklamak için print('bağlandı') yazıyor ve istemci bağlanamıyor. Neden?"
+  o={["Python desteklenmiyor", "stdout protokol mesajlarına ayrılmıştır; print çıktısı JSON akışını bozar", "print çok yavaştır", "stdio'da Türkçe karakter kullanılamaz"]}
+  a={1}
+  e="stdio'da stdout yalnızca JSON-RPC mesajları içindir. Günlükleri stderr'e yaz (ör. print(..., file=sys.stderr) veya logging)."
+/>
+
+<Takeaways>
+- Mesajlar JSON-RPC 2.0'dır: istek (id var), yanıt (result veya error), bildirim (id yok).
+- Akış: server/discover → tools/list → tools/call. 2026-07-28 sürümünde her istek _meta ile sürüm ve yetenek taşır.
+- Protokol hatası `error` ile, düzeltilebilir araç hatası `isError: true` ile döner.
+- stdio: satır satır JSON, günlükler stderr'e. HTTP: POST /mcp ve yönlendirme başlıkları.
+</Takeaways>

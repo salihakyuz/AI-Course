@@ -1,0 +1,88 @@
+---
+title: "Üç ilkel: araçlar, kaynaklar, istemler"
+minutes: 14
+summary: Sunucuların sunduğu üç ilkel, her birini kimin kontrol ettiği ve istemcinin sunduğu elicitation özelliği.
+cards:
+  - q: Araçlar, kaynaklar ve istemler sırasıyla kimin kontrolündedir?
+    a: Araçlar modelin, kaynaklar uygulamanın, istemler kullanıcının.
+  - q: Elicitation nedir?
+    a: Sunucunun, istemci üzerinden kullanıcıdan ek bilgi veya onay istemesini sağlayan istemci özelliği.
+---
+import Callout from '../../../components/Callout.astro';
+import Takeaways from '../../../components/Takeaways.astro';
+import Check from '../../../components/Check.tsx';
+
+<Callout type="mcp" title="Bu derste">
+Bir MCP sunucusunun sunabileceği üç yapı taşını ve her birinin kimin kontrolünde olduğunu öğreneceksin. Bu ayrım, bir yeteneği hangi ilkel olarak sunacağına karar verirken en çok işine yarayacak şey.
+</Callout>
+
+## Kontrol hiyerarşisi
+
+<div class="tw">
+
+| İlkel | Kim kontrol eder? | Nedir? | Örnek |
+|---|---|---|---|
+| **Araç (tool)** | Model | Modelin bir eylem yapmak veya bilgi almak için çağırdığı işlev | `hava_durumu(sehir)`, `sql_calistir(sorgu)` |
+| **Kaynak (resource)** | Uygulama | Uygulamanın bağlama eklediği, URI ile adreslenen veri | `file:///proje/README.md`, bir tablonun şeması |
+| **İstem (prompt)** | Kullanıcı | Kullanıcının bilinçli olarak seçtiği hazır şablon | `/kod-incele`, `/haftalik-rapor` |
+
+</div>
+
+Bir yeteneği tasarlarken "bunu kim tetiklemeli?" diye sor. Model kendi kararıyla çağırabilsin istiyorsan araç; uygulamanın bağlama koyacağı arka plan bilgisiyse kaynak; kullanıcının menüden seçeceği bir iş akışıysa istem.
+
+## Araçlar
+
+Bir araç; adı, açıklaması ve JSON Schema ile tanımlanmış girdi şemasıyla tanımlanır. Model bu açıklamayı okuyarak aracı ne zaman kullanacağına karar verir; bu yüzden **açıklamayı iyi yazmak, kodu iyi yazmak kadar önemlidir.**
+
+```json
+{
+  "name": "hava_durumu",
+  "title": "Hava durumu",
+  "description": "Bir şehrin güncel hava durumunu döndürür. Yalnızca Türkiye'deki şehirler.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "sehir": { "type": "string", "description": "Şehir adı, ör. İzmir" }
+    },
+    "required": ["sehir"]
+  }
+}
+```
+
+Araçlar eylem yapabildiği için (dosya silmek, e-posta göndermek, ödeme başlatmak) host'lar genellikle **kullanıcı onayı** ister. İyi bir sunucu, salt okunur araçlarla yazan araçları ayırır.
+
+<Check client:visible
+  q="Bir hata takip sistemine MCP sunucusu yazıyorsun. 'Kullanıcının seçtiği bir hata kaydını özetleyen, adımları hazır bir şablon' hangi ilkel olarak sunulmalı?"
+  o={["Araç", "Kaynak", "İstem", "Bildirim"]}
+  a={2}
+  e="Kullanıcının bilinçli olarak seçeceği, yönlendirilmiş bir iş akışı şablonudur: istem. Arayüzde genellikle bir eğik çizgi komutu olarak görünür."
+/>
+
+## Kaynaklar
+
+Kaynaklar, bir URI ile adreslenen okunabilir verilerdir: dosya içerikleri, veritabanı şemaları, API yanıtları. İstemci `resources/list` ile listeyi alır, `resources/read` ile içeriği okur. **Hangi kaynağın modele verileceğine uygulama (veya onun arayüzünde kullanıcı) karar verir;** model bunları kendi başına çağırmaz.
+
+## İstemler
+
+İstemler, parametre alabilen hazır mesaj şablonlarıdır. Örneğin `/kod-incele` istemi bir dosya yolu alıp "Bu dosyayı güvenlik, okunabilirlik ve performans açısından incele…" gibi yapılandırılmış bir talimat üretebilir. Ekip içinde iyi çalışan yönlendirmeleri paylaşmanın standart yoludur.
+
+## İstemcinin sunduğu özellik: elicitation
+
+İletişim tek yönlü değildir. Bir sunucu işin ortasında kullanıcıdan bilgi isteyebilir: "Hangi depoya gönderilsin?" ya da "Bu işlemi onaylıyor musun?". Buna **elicitation** denir ve istemci bunu destekleyip desteklemediğini bildirir.
+
+<Callout type="info" title="Spesifikasyon güncellemesi (2026-07-28)">
+Önceki sürümlerdeki iki istemci özelliği, sampling (sunucunun istemcinin modelini kullanması) ve roots (çalışma klasörlerinin bildirilmesi), bu sürümde kullanımdan kaldırılmak üzere işaretlendi (deprecated). Eski sunucularda görebilirsin, ama yeni tasarımlarda bunlara güvenme.
+</Callout>
+
+<Check client:visible
+  q="Aşağıdakilerden hangisi model tarafından kendi kararıyla çağrılmak için tasarlanmıştır?"
+  o={["resources/read ile okunan bir dosya", "Bir istem şablonu", "Bir araç", "Elicitation isteği"]}
+  a={2}
+  e="Araçlar model-kontrollüdür. Kaynakları uygulama, istemleri kullanıcı seçer; elicitation ise sunucunun kullanıcıya soru sormasıdır."
+/>
+
+<Takeaways>
+- Araçlar model, kaynaklar uygulama, istemler kullanıcı kontrolündedir.
+- Araç açıklaması ve girdi şeması, modelin aracı doğru kullanması için kritik önemdedir.
+- Elicitation ile sunucu kullanıcıdan bilgi veya onay isteyebilir; sampling ve roots artık kullanımdan kalkıyor.
+</Takeaways>

@@ -1,0 +1,78 @@
+---
+title: "Mimari: host, istemci ve sunucu"
+minutes: 12
+summary: Üç rolün sorumlulukları, yerel ve uzak sunucular, veri ve taşıma katmanları.
+cards:
+  - q: MCP'de host, istemci ve sunucu arasındaki ilişki nedir?
+    a: Host (ör. Claude Code) bağlandığı her sunucu için ayrı bir istemci oluşturur; her istemci tek bir sunucuyla konuşur.
+  - q: MCP'nin iki katmanı nedir?
+    a: Veri katmanı (JSON-RPC mesajları ve ilkeller) ve taşıma katmanı (stdio veya Streamable HTTP).
+---
+import Callout from '../../../components/Callout.astro';
+import Takeaways from '../../../components/Takeaways.astro';
+import Check from '../../../components/Check.tsx';
+
+<Callout type="mcp" title="Bu derste">
+MCP'deki üç rolü, aralarındaki bire bir ilişkiyi ve bir sunucunun bilgisayarında mı yoksa internette mi çalıştığının neyi değiştirdiğini öğreneceksin.
+</Callout>
+
+## Üç rol
+
+<div class="tw">
+
+| Rol | Nedir? | Örnek | Sorumluluğu |
+|---|---|---|---|
+| **Host** | Kullanıcının çalıştığı yapay zeka uygulaması | Claude Code, Claude Desktop, bir IDE | Modeli çalıştırır, istemcileri oluşturur, kullanıcı onayını ve güvenliği yönetir |
+| **İstemci** | Host'un içinde, tek bir sunucuyla bağlantıyı tutan bileşen | Claude Code'un Context7 bağlantısı | Mesajları gönderir ve alır, sunucunun yeteneklerini host'a aktarır |
+| **Sunucu** | Araç, kaynak ve istem sunan program | Context7, Supabase, Playwright, senin sunucun | Yeteneklerini tanımlar ve istekleri yerine getirir |
+
+</div>
+
+Önemli ayrıntı: **istemci ile sunucu arasındaki ilişki bire birdir.** Claude Code üç sunucuya bağlıysa içinde üç ayrı istemci çalışır. Böylece her bağlantı birbirinden yalıtılır: bir sunucunun çökmesi ya da yavaşlaması diğerlerini etkilemez ve bir sunucu diğerlerinin verisini göremez.
+
+<div class="card diagram" style="margin:1.4em 0" role="img" aria-label="Bir host, üç istemci, üç sunucu">
+  <div class="node host"><b>Host: Claude Code</b><small>model + kullanıcı arayüzü + izinler</small></div>
+  <div class="row" style="width:100%;gap:8px;align-items:stretch">
+    <div class="stack" style="flex:1;gap:6px;align-items:center"><span class="arrow">istemci 1</span><div class="node srv" style="flex:1"><b>Context7</b><small>uzak · HTTP</small></div></div>
+    <div class="stack" style="flex:1;gap:6px;align-items:center"><span class="arrow">istemci 2</span><div class="node srv" style="flex:1"><b>Playwright</b><small>yerel · stdio</small></div></div>
+    <div class="stack" style="flex:1;gap:6px;align-items:center"><span class="arrow">istemci 3</span><div class="node srv" style="flex:1"><b>Supabase</b><small>uzak · HTTP + OAuth</small></div></div>
+  </div>
+</div>
+
+<Check client:visible
+  q="Bir host, iki sunucuya bağlı. Sunuculardan biri yanıt vermeyi bırakıyor. Ne olur?"
+  o={["Host'taki bütün MCP bağlantıları kopar", "Yalnızca o sunucunun istemcisi etkilenir; diğer bağlantı çalışmaya devam eder", "Diğer sunucu, çöken sunucunun araçlarını devralır", "Model yeniden başlatılır"]}
+  a={1}
+  e="Her sunucunun kendi istemcisi vardır; bağlantılar birbirinden yalıtılmıştır."
+/>
+
+## Yerel ve uzak sunucular
+
+- **Yerel sunucu:** Bilgisayarında bir süreç olarak çalışır. Host onu başlatır ve stdin/stdout üzerinden konuşur (**stdio** taşıması). Dosya sistemi, yerel tarayıcı otomasyonu (Playwright) gibi işler için uygundur. Genelde tek bir kullanıcıya hizmet eder.
+- **Uzak sunucu:** İnternette çalışır; host ona HTTP üzerinden bağlanır (**Streamable HTTP** taşıması). Birçok kullanıcıya hizmet edebilir. Kullanıcıya ait verilere erişiyorsa (ör. Supabase projen) OAuth ile yetkilendirme ister.
+
+<Callout type="warn" title="Güvenlik notu">
+Yerel bir MCP sunucusu, senin kullanıcı yetkilerinle çalışan bir programdır: dosyalarını okuyabilir, komut çalıştırabilir. Yalnızca güvendiğin kaynaklardan sunucu kur ve hangi araçları sunduğuna bak. Bu konuyu 6. modülde ayrıntılı işleyeceğiz.
+</Callout>
+
+## İki katman
+
+MCP'yi iki katman olarak düşünmek işini kolaylaştırır:
+
+1. **Veri katmanı:** Ne konuşulduğu. JSON-RPC 2.0 mesajları; araçlar, kaynaklar ve istemler gibi ilkeller; hata biçimleri.
+2. **Taşıma katmanı:** Mesajların nasıl taşındığı. stdio veya Streamable HTTP; HTTP'de yetkilendirme başlıkları.
+
+Aynı veri katmanı her iki taşımada da birebir aynıdır. Yerel olarak geliştirip test ettiğin bir sunucuyu, mesaj mantığına dokunmadan uzak bir sunucuya dönüştürebilirsin.
+
+<Check client:visible
+  q="Kendi bilgisayarındaki bir SQLite dosyasını sorgulayan bir sunucu yazıyorsun ve yalnızca sen kullanacaksın. En doğal taşıma hangisidir?"
+  o={["Streamable HTTP", "stdio", "WebSocket", "E-posta"]}
+  a={1}
+  e="Yerel, tek kullanıcılı bir sunucu için stdio en basit ve güvenli seçimdir: ağ portu açılmaz, host süreci doğrudan başlatır."
+/>
+
+<Takeaways>
+- Host = yapay zeka uygulaması; istemci = host içinde tek bir sunucuya bağlantı; sunucu = yetenek sağlayan program.
+- İstemci ve sunucu bire birdir; bağlantılar birbirinden yalıtılır.
+- Yerel sunucular stdio, uzak sunucular Streamable HTTP kullanır; veri katmanı ikisinde de aynıdır.
+</Takeaways>

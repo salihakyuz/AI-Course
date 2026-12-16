@@ -1,0 +1,13 @@
+---
+import AppShell from '../layouts/AppShell.astro';
+import Quiz from '../components/Quiz.tsx';
+import { MODS, EXAMX } from '../data/catalog';
+const pool = [...(MODS as any[]).flatMap((m) => m.Q), ...(EXAMX as any[])];
+---
+<AppShell title="Final sınavı" active="sinav">
+  <div class="page-head">
+    <h1 class="h1">Final sınavı</h1>
+    <p class="muted" style="margin:0;max-width:72ch">Bütün modüllerden ve yalnızca bu sınava özel hesaplama ve senaryo sorularından rastgele seçilen 20 soru ({pool.length} soruluk havuz). Geçme notu %75. Her başlatışta farklı sorular gelir; en iyi skorun kaydedilir.</p>
+  </div>
+  <section class="card"><Quiz client:load qs={pool} quizKey="final" pass={75} pool={20} /></section>
+</AppShell>

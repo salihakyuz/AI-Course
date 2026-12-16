@@ -1,0 +1,15 @@
+---
+import LessonLayout from '../../../components/LessonLayout.astro';
+import { AI_MODS } from '../../../data/catalog';
+import { getCollection } from 'astro:content';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('lessons');
+  return AI_MODS.flatMap((mod) => mod.lessons.map((lesson) => ({
+    params: { modul: mod.id, ders: String(lesson.n) },
+    props: { mod, lesson, entry: entries.find((e) => e.id === `${mod.id}/${lesson.n}`) },
+  })));
+}
+const { mod, lesson, entry } = Astro.props;
+---
+<LessonLayout mod={mod} lesson={lesson} entry={entry} active="dersler" />

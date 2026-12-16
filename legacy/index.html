@@ -1045,6 +1045,17 @@ async function api(path,opt={},retried){
   const t=await r.text();return t?JSON.parse(t):null;
 }
 
+// Dışarıdan gelen kaydı yalnızca beklenen anahtar ve değerlere indirger (ekrana ham değer basılmasın).
+function clean(d){
+  const o={done:{},quiz:{},exam:null,proj:{},t:{}},id=/^[a-z0-9-]{1,40}$/,pct=v=>Math.max(0,Math.min(100,Math.round(+v)));
+  if(!d||typeof d!=="object")return o;
+  for(const [k,v] of Object.entries(d.done||{}))if(id.test(k))o.done[k]=v===true;
+  for(const [k,v] of Object.entries(d.quiz||{}))if(id.test(k)&&v!=null&&Number.isFinite(+v))o.quiz[k]=pct(v);
+  if(d.exam!=null&&Number.isFinite(+d.exam))o.exam=pct(d.exam);
+  for(const [k,v] of Object.entries(d.proj||{}))if(id.test(k)&&["","devam","bitti"].includes(v))o.proj[k]=v;
+  for(const [k,v] of Object.entries(d.t||{}))if(/^[dp]:[a-z0-9-]{1,40}$/.test(k)&&Number.isFinite(+v))o.t[k]=+v;
+  return o;
+}
 // İki ilerleme kaydını birleştirir: ders/proje işaretlerinde en son değişiklik, sınavlarda en yüksek skor kazanır.
 function merge(a,b){
   const ta=a.t||{},tb=b.t||{},o={done:{},quiz:{},exam:null,proj:{},t:{...ta}};
@@ -1072,7 +1083,7 @@ function sync(rerender){
     try{
       const rows=await api(`/rest/v1/progress?select=data&user_id=eq.${encodeURIComponent(sess.uid)}`);
       const before=JSON.stringify(S);
-      if(rows&&rows[0]&&rows[0].data)S=merge(S,rows[0].data);
+      if(rows&&rows[0]&&rows[0].data)S=merge(clean(S),clean(rows[0].data));
       const changed=JSON.stringify(S)!==before;
       if(changed)localSave();
       await api("/rest/v1/progress",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:sess.uid,data:S,updated_at:new Date().toISOString()})});

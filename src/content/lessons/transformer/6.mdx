@@ -1,0 +1,79 @@
+---
+title: Maskeleme, üç mimari ailesi ve maliyet
+minutes: 17
+summary: Nedensel maske, encoder/decoder aileleri ve attention'ın karesel maliyetinin somut hesabı.
+cards:
+  - q: Token başına hesapta attention ne zaman FFN ve izdüşümleri geçer?
+    a: Kabaca T ≈ 6d'yi aştığında. d = 4096 için ≈ 24 bin token.
+  - q: FlashAttention neyi değiştirir, neyi değiştirmez?
+    a: Bellek erişimini optimize eder ve T×T matrisi belleğe yazmaz. Hesap (FLOP) hâlâ karesel büyür.
+---
+import LegacyBody from '../../../components/LegacyBody.astro';
+import Callout from '../../../components/Callout.astro';
+import Takeaways from '../../../components/Takeaways.astro';
+import Check from '../../../components/Check.tsx';
+
+<Callout type="info" title="Bu derste">
+Maskelerin modelin ne öğrendiğini nasıl belirlediğini, üç transformer ailesini ve uzun bağlamın neden pahalı olduğunu somut sayılarla göreceksin. Sağdaki alıştırmada nedensel maskeyi üretip bellek maliyetini hesaplayacaksın.
+</Callout>
+
+<LegacyBody id="transformer-5" />
+
+## Maliyeti hesapla
+
+Token başına ileri geçiş hesabını iki kaba parçaya ayıralım (d model boyutu, T bağlam uzunluğu, katman başına):
+
+- **Ağırlık çarpımları** (Q, K, V, O izdüşümleri ve FFN): 12d² parametre, parametre başına 2 FLOP → **≈ 24d²**
+- **Attention'ın kendisi** (QKᵀ ve ağırlıklarla V'yi çarpma): **≈ 4·T·d**
+
+İkisi `T ≈ 6d` olduğunda eşitlenir. d = 4096 olan bir model için bu ≈ 24.576 token demektir. Daha kısa bağlamlarda maliyetin çoğu FFN ve izdüşümlerdedir; çok daha uzun bağlamlarda attention baskın hâle gelir.
+
+Bellek tarafında, skor matrisini **naif biçimde** saklarsak (32 başlık, fp16, tek katman):
+
+<div class="tw">
+
+| Bağlam (T) | T × T × 32 × 2 bayt |
+|---|---|
+| 8.192 | ≈ 4,3 GB |
+| 32.768 | ≈ 68,7 GB |
+| 131.072 | ≈ 1,1 TB |
+
+</div>
+
+Bu yüzden FlashAttention skor matrisini hiçbir zaman tamamen belleğe yazmaz; parçalar hâlinde, hızlı çip belleğinde hesaplayıp hemen tüketir. Hesap (FLOP) yine karesel büyür, ama bellek doğrusal kalır.
+
+<Check client:visible
+  q="Bağlam uzunluğu 4 katına çıktığında naif attention'ın skor matrisi belleği kaç katına çıkar?"
+  o={["4", "8", "16", "64"]}
+  a={2}
+  e="Skor matrisi T × T'dir: (4T)² / T² = 16."
+/>
+
+## Maskeler ve aileler: hangi model ne için?
+
+Hangi maskeyi kullandığın, modelin neyi öğrenebileceğini belirler:
+
+- **Çift yönlü (maskesiz):** her token hem öncesini hem sonrasını görür. Anlamak ve temsil üretmek için idealdir, ama metin üretemez: cevabı zaten görüyordur.
+- **Nedensel:** her token yalnızca geçmişi görür. Sıradaki token tahmini ve üretim bunu gerektirir.
+- **Encoder-decoder:** kaynak çift yönlü okunur, hedef nedensel üretilir ve çapraz attention ile kaynağa bakar.
+
+Bugünün sohbet ve genel amaçlı modellerinin neredeyse hepsi decoder-only'dir; arama ve sınıflandırmada encoder modeller (ör. ModernBERT tabanlı gömme modelleri) hâlâ çok yaygındır. Modül 6'da gömme modellerini bu gözle değerlendireceğiz.
+
+## Sık yapılan hatalar
+
+- **Maskeyi ters kurmak.** Üst üçgen (gelecek) gizlenir, alt üçgen ve köşegen görünür. Köşegeni gizlersen token kendini göremez.
+- **Dolgu (padding) maskesini unutmak.** Farklı uzunluktaki cümleler batch'lenirken eklenen dolgu token'ları da maskelenmelidir.
+- **FlashAttention'ın karesel hesabı ortadan kaldırdığını sanmak.** Belleği kurtarır; FLOP sayısı aynı kalır.
+
+<Check client:visible
+  q="Bir müşteri yorumunu 'olumlu / olumsuz' diye sınıflandıracak küçük ve hızlı bir model arıyorsun. Hangi aile en doğal seçimdir?"
+  o={["Decoder-only", "Encoder-only", "Encoder-decoder", "Fark etmez"]}
+  a={1}
+  e="Çift yönlü bağlam metni anlamada güçlüdür; encoder modeller sınıflandırma ve gömme için küçük, hızlı ve isabetlidir."
+/>
+
+<Takeaways>
+- Nedensel maske üst üçgeni −∞ yapar; böylece T konumun hepsi tek geçişte paralel eğitilir.
+- Encoder-only anlamak, decoder-only üretmek, encoder-decoder dönüştürmek için.
+- Attention FLOP'u O(T²) büyür; T ≈ 6d'den sonra baskındır. FlashAttention belleği doğrusal tutar.
+</Takeaways>

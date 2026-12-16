@@ -1,0 +1,13 @@
+---
+import ModulePage from '../../../components/ModulePage.astro';
+import { MCP_REFS, MCP_MODS } from '../../../data/catalog';
+
+export function getStaticPaths() {
+  return MCP_REFS.filter((m) => !m.soon).map((mod) => ({
+    params: { modul: mod.id },
+    props: { mod, raw: (MCP_MODS as any[]).find((m) => m.id === mod.id) },
+  }));
+}
+const { mod, raw } = Astro.props;
+---
+<ModulePage mod={mod} raw={raw} active="mcp" />

@@ -1,0 +1,11 @@
+---
+// MDX içinde başlıklı ve kopyalanabilir kod bloğu.
+import { codeToHtml } from 'shiki';
+interface Props { title?: string; lang?: string; code: string }
+const { title = '', lang = 'python', code } = Astro.props;
+const html = await codeToHtml(code.replace(/^\n/, '').replace(/\s+$/, ''), { lang, theme: 'github-dark-default' });
+---
+<div class="codebox">
+  <div class="codebox-h"><span>{title}</span><button type="button" data-copy>Kopyala</button></div>
+  <Fragment set:html={html} />
+</div>

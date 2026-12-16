@@ -1,0 +1,67 @@
+---
+import AppShell from '../../layouts/AppShell.astro';
+import Icon from '../../components/Icon.astro';
+import { ModuleProgress } from '../../components/LessonNav.tsx';
+import { MCP_REFS, MCP_MODS } from '../../data/catalog';
+const first = MCP_REFS[0];
+---
+<AppShell title="MCP eğitimi" active="mcp" description="Model Context Protocol ile ajan geliştirme: MCP sunucularını kullanmayı, kendi sunucunu yazmayı ve güvenle üretime almayı uygulamalı öğren.">
+  <section class="hero mcp" style="margin-top:16px">
+    <div class="stack">
+      <div class="row" style="gap:8px;flex-wrap:wrap"><span class="tag tag-mcp">Yeni eğitim</span><span class="tag">Orta seviye</span><span class="tag">Spesifikasyon: 2026-07-28</span></div>
+      <h1 class="display">MCP ile ajan geliştirme</h1>
+      <p class="lead" style="margin:0">Model Context Protocol, yapay zeka uygulamalarını araçlara, verilere ve servislere standart bir yolla bağlar. Bu eğitimde MCP sunucularını kullanmayı, kendi sunucunu yazmayı ve onu güvenle üretime almayı uygulamalı olarak öğreneceksin.</p>
+      <div class="hero-stats">
+        <div><b>6</b><span class="faint small">modül</span></div>
+        <div><b>24</b><span class="faint small">ders</span></div>
+        <div><b>8</b><span class="faint small">uygulamalı lab</span></div>
+        <div><b>~3</b><span class="faint small">hafta</span></div>
+      </div>
+      <div class="row" style="flex-wrap:wrap"><a class="btn btn-mcp" href={first.lessons[0].href}>Eğitime başla<Icon name="arrow" size={16} /></a><a class="btn btn-secondary" href="#onkosul">Ön koşulları gör</a></div>
+    </div>
+    <div class="card diagram" role="img" aria-label="MCP mimarisi: host, her sunucu için bir istemci, sunucu">
+      <span class="overline">MCP mimarisi</span>
+      <div class="node host"><b>Host · Claude Code, Claude Desktop, IDE</b><small>Kullanıcının çalıştığı yapay zeka uygulaması</small></div>
+      <span class="arrow">↕ her sunucu için bir istemci</span>
+      <div class="node"><b>MCP istemcisi</b><small>JSON-RPC 2.0 · stdio veya Streamable HTTP</small></div>
+      <span class="arrow">↕ server/discover · tools/list · tools/call</span>
+      <div class="node srv"><b>MCP sunucusu · Context7, Supabase, senin sunucun</b><small>Araçlar · Kaynaklar · İstemler</small></div>
+    </div>
+  </section>
+
+  <div style="margin:32px 0 16px"><h2 class="h2">Müfredat</h2><p class="muted" style="margin:4px 0 0">Her modül kısa dersler, terminalde yapacağın bir lab ve bir sınavla biter. Modül 1 yayında; diğerleri aynı yapıyla ekleniyor.</p></div>
+  <div class="cards">
+    {MCP_REFS.map((m) => m.soon ? (
+      <div class="card mod-card mcp" style="opacity:.75">
+        <div class="row"><span class="mod-no mcp">{m.no}</span><span class="tag">Yakında</span></div>
+        <span class="h3">{m.title}</span>
+        <p class="muted small" style="margin:0;flex:1">{m.desc}</p>
+        <span class="faint small">{m.meta}</span>
+      </div>
+    ) : (
+      <a class="card mod-card mcp" href={m.href} style="border-color:var(--mcp)">
+        <div class="row"><span class="mod-no mcp">{m.no}</span><span class="tag tag-success">Yayında</span></div>
+        <span class="h3">{m.title}</span>
+        <p class="muted small" style="margin:0;flex:1">{m.desc}</p>
+        <ModuleProgress client:visible ids={m.lessons.map((l) => l.id)} quizKey={m.quizKey} track="mcp" />
+      </a>
+    ))}
+  </div>
+
+  <section class="grid" id="onkosul" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-top:32px">
+    <div class="card stack" style="gap:10px">
+      <span class="overline">Ön koşullar</span>
+      <ul style="margin:0;padding-left:1.2em;color:var(--text-2);display:flex;flex-direction:column;gap:6px">
+        <li>Terminal ve temel komut satırı kullanımı</li>
+        <li>JSON okuyabilmek; temel Python veya TypeScript</li>
+        <li>Labs için Claude Code (veya MCP destekleyen başka bir istemci)</li>
+        <li>Önerilen: ana eğitimin Modül 8'i (Ajanlar ve üretim)</li>
+      </ul>
+    </div>
+    <div class="card stack" style="gap:10px">
+      <span class="overline">Neden şimdi?</span>
+      <p class="muted" style="margin:0">MCP; Claude, IDE'ler ve pek çok ajan çerçevesi tarafından desteklenen ortak bir standart hâline geldi. Bir kez yazdığın sunucu, MCP destekleyen her istemcide çalışır.</p>
+      <p class="muted small" style="margin:0">İçerik, Context7 üzerinden MCP spesifikasyonunun 2026-07-28 sürümüyle ve Claude Code belgeleriyle doğrulandı.</p>
+    </div>
+  </section>
+</AppShell>

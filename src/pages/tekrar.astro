@@ -1,0 +1,12 @@
+---
+import AppShell from '../layouts/AppShell.astro';
+import Flashcards from '../components/Flashcards.tsx';
+import { quizCards, href } from '../data/catalog';
+---
+<AppShell title="Tekrar kartları" active="tekrar">
+  <div class="page-head" style="max-width:680px;margin:0 auto">
+    <h1 class="h1">Tekrar kartları</h1>
+    <p class="muted" style="margin:0">Aralıklı tekrar: hatırladığın kartlar giderek daha seyrek, zorlandıkların daha sık karşına çıkar. Günde 10 dakika, öğrendiklerinin kalıcı olmasını sağlar. Kart durumu bu tarayıcıda saklanır.</p>
+  </div>
+  <Flashcards client:load cards={quizCards()} base={href('')} />
+</AppShell>

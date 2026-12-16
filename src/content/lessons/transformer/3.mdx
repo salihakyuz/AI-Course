@@ -1,0 +1,76 @@
+---
+title: Çok başlı attention (multi-head)
+minutes: 15
+summary: Başlıklara bölme ve birleştirme, şekil takibi, modern GQA varyantı.
+cards:
+  - q: d = 768 ve h = 12 ise her başlığın boyutu nedir?
+    a: d_k = d / h = 64
+  - q: GQA (grouped-query attention) neyi azaltır?
+    a: K ve V başlıklarının sayısını; böylece KV cache belleği küçülür. Q başlıkları aynı kalır.
+---
+import LegacyBody from '../../../components/LegacyBody.astro';
+import Callout from '../../../components/Callout.astro';
+import Takeaways from '../../../components/Takeaways.astro';
+import Check from '../../../components/Check.tsx';
+
+<Callout type="info" title="Bu derste">
+Tek bir attention'ı h paralel başlığa bölmenin neden işe yaradığını ve bunu yaparken tensör şekillerinin nasıl değiştiğini öğreneceksin. Sağdaki alıştırmada en sık yapılan hatayı (transpose'u unutmak) kendin yakalayacaksın.
+</Callout>
+
+<LegacyBody id="transformer-2" />
+
+## Şekil takibi: adım adım
+
+B = 2 cümle, T = 10 token, d = 768, h = 12 başlık (d<sub>k</sub> = 64) için yukarıdaki `MultiHeadAttention` sınıfı:
+
+<div class="tw">
+
+| Satır | İşlem | Şekil |
+|---|---|---|
+| `x` | girdi | `(2, 10, 768)` |
+| `self.qkv(x)` | tek çarpımda Q, K, V | `(2, 10, 2304)` |
+| `.split(d)` | üçe böl | 3 × `(2, 10, 768)` |
+| `.view(B, T, h, dk)` | son boyutu başlıklara ayır | `(2, 10, 12, 64)` |
+| `.transpose(1, 2)` | başlıkları öne al | `(2, 12, 10, 64)` |
+| `Q @ Kᵀ` | her başlıkta skorlar | `(2, 12, 10, 10)` |
+| `@ V` | ağırlıklı ortalama | `(2, 12, 10, 64)` |
+| `.transpose(1, 2).view(B, T, d)` | başlıkları birleştir | `(2, 10, 768)` |
+| `self.out(y)` | W<sub>O</sub> ile karıştır | `(2, 10, 768)` |
+
+</div>
+
+Neden doğrudan `view(B, h, T, dk)` yapmıyoruz? Çünkü bellekte her token'ın 768 sayısı yan yana durur. Doğrudan yeniden şekillendirmek token'ları başlıklar arasında karıştırır: şekil doğru görünür ama değerler anlamsızdır. Önce `(T, h, d_k)`, sonra eksenlerin yerini değiştirmek gerekir. Sağdaki alıştırmanın ikinci testi tam olarak bunu yakalıyor.
+
+<Check client:visible
+  q="Çok başlı attention'ın toplam hesap maliyeti, aynı d ile tek başlıklı attention'a göre nasıldır?"
+  o={["h kat fazladır", "Yaklaşık aynıdır", "h kat azdır", "h² kat fazladır"]}
+  a={1}
+  e="Her başlık d/h boyutunda çalışır; h başlığın toplam işi tek bir d boyutlu attention'la aynı ölçektedir. Kazanç hızda değil, farklı ilişkileri paralel öğrenebilmektedir."
+/>
+
+## Modern varyant: daha az K ve V başlığı
+
+Üretimde her adımda önceki token'ların K ve V vektörleri bellekte tutulur (KV cache, Modül 4). Bu bellek başlık sayısıyla büyür. Bu yüzden yeni modellerin çoğu **grouped-query attention (GQA)** kullanır: örneğin Llama 3 8B'de 32 sorgu başlığına karşılık yalnızca 8 K/V başlığı vardır; her K/V başlığını 4 sorgu başlığı paylaşır. Uç durum olan **multi-query attention (MQA)** tek bir K/V başlığı kullanır.
+
+<Callout type="tip" title="Hesapla">
+32 Q başlığı ve 8 KV başlığıyla KV cache, 32 KV başlıklı standart çok başlı attention'a göre 32 / 8 = 4 kat küçülür. Kalite kaybı çoğu görevde çok küçüktür.
+</Callout>
+
+## Sık yapılan hatalar
+
+- **`transpose` sonrası `.contiguous()` unutmak.** PyTorch'ta transpose belleği yeniden düzenlemez; `view` hata verir. `.contiguous().view(...)` veya `.reshape(...)` kullan.
+- **`d % h != 0`.** Model boyutu başlık sayısına tam bölünmelidir; aksi hâlde başlık boyutu tam sayı olmaz.
+- **W<sub>O</sub>'yu atlamak.** Başlıkları birleştirdikten sonraki çıkış izdüşümü, başlıkların bulduklarını birbirine karıştıran katmandır.
+
+<Check client:visible
+  q="d = 4096, 32 sorgu başlığı ve 8 KV başlığı olan bir modelde bir KV başlığını kaç sorgu başlığı paylaşır?"
+  o={["2", "4", "8", "32"]}
+  a={1}
+  e="32 / 8 = 4. Her grup, aynı K ve V'yi kullanan 4 sorgu başlığından oluşur."
+/>
+
+<Takeaways>
+- d boyutlu uzay h alt uzaya bölünür: d<sub>k</sub> = d / h; her başlık bağımsız attention çalıştırır.
+- Doğru bölme: `reshape(T, h, d_k)` → `transpose` → `(h, T, d_k)`; birleştirme bunun tersidir.
+- GQA/MQA, K/V başlıklarını paylaştırarak KV cache'i küçültür.
+</Takeaways>

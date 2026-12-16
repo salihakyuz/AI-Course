@@ -1,0 +1,50 @@
+---
+import AppShell from '../../layouts/AppShell.astro';
+import Icon from '../../components/Icon.astro';
+import { ModuleProgress } from '../../components/LessonNav.tsx';
+import { AI_MODS, MODS, PROJ } from '../../data/catalog';
+import { getCollection } from 'astro:content';
+const enriched = new Set((await getCollection('lessons')).map((e) => e.id.split('/')[0]));
+const weeks = (MODS as any[]).reduce((a, m) => a + m.w, 0);
+const lessons = AI_MODS.reduce((a, m) => a + m.lessons.length, 0);
+const qs = (MODS as any[]).reduce((a, m) => a + m.Q.length, 0);
+const phases = [
+  ['Temeller', 'Modül 0–2', 'Matematik, PyTorch, sinir ağlarının öğrenmesi, tokenizasyon ve gömmeler.'],
+  ['Çekirdek mimari', 'Modül 3–4', 'Transformer\'ı sıfırdan yaz; LLM\'lerin parametre, bellek, çıkarım ve ölçek mantığı.'],
+  ['Eğitim', 'Modül 5', 'Ön eğitim, LoRA/QLoRA, RLHF/DPO, değerlendirme ve kuantizasyon.'],
+  ['Uygulama', 'Modül 6–8', 'Vektör veritabanları, üretim kalitesinde RAG, ajanlar, servis ve güvenlik.'],
+];
+---
+<AppShell title="Yapay zeka mimarisi" active="dersler">
+  <section class="hero" style="margin-top:16px">
+    <div class="stack">
+      <span class="tag tag-accent" style="align-self:flex-start">Ana eğitim</span>
+      <h1 class="display">Yapay zeka mimarisi: sıfırdan üretime</h1>
+      <p class="lead" style="margin:0">Matematikten başlayıp transformer'ı kendi elinle yazmaya, LLM'lerin nasıl eğitildiğine, vektör veritabanlarına, RAG sistemlerine ve ajanlara uzanan {AI_MODS.length} modül.</p>
+      <div class="hero-stats">
+        <div><b>{AI_MODS.length}</b><span class="faint small">modül</span></div>
+        <div><b>{lessons}</b><span class="faint small">ders</span></div>
+        <div><b>{qs}</b><span class="faint small">sınav sorusu</span></div>
+        <div><b>{PROJ.length}</b><span class="faint small">proje</span></div>
+        <div><b>~{weeks}</b><span class="faint small">hafta</span></div>
+      </div>
+    </div>
+    <div class="card stack" style="gap:12px">
+      <span class="overline">Dört aşama</span>
+      {phases.map(([t, m, d]) => (<div><b style="font-weight:600">{t}</b> <span class="faint small">· {m}</span><p class="muted small" style="margin:2px 0 0">{d}</p></div>))}
+    </div>
+  </section>
+  <div class="row" style="justify-content:space-between;margin:32px 0 16px;flex-wrap:wrap">
+    <div><h2 class="h2">Modüller</h2><p class="muted" style="margin:4px 0 0">Sırayla ilerle; her modül bir sınavla biter. Geçme notu %70.</p></div>
+  </div>
+  <div class="cards">
+    {AI_MODS.map((m) => (
+      <a class="card mod-card" href={m.href}>
+        <div class="row"><span class="mod-no">{m.no}</span>{enriched.has(m.id) ? <span class="tag tag-warning"><Icon name="sparkles" size={13} />Etkileşimli</span> : <span class="tag">{m.lessons.length} ders</span>}</div>
+        <span class="h3">{m.title}</span>
+        <p class="muted small" style="margin:0;flex:1">{m.desc}</p>
+        <ModuleProgress client:visible ids={m.lessons.map((l) => l.id)} quizKey={m.quizKey} />
+      </a>
+    ))}
+  </div>
+</AppShell>

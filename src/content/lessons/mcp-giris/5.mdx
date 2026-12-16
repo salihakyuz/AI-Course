@@ -1,0 +1,100 @@
+---
+title: "Lab: ilk MCP sunucunu bağla"
+minutes: 15
+summary: Context7 MCP sunucusunu Claude Code'a ekle, bağlantıyı doğrula, güncel belge sorgula ve kapsamları dene.
+cards:
+  - q: Claude Code'a uzak bir HTTP MCP sunucusu ekleyen komut nedir?
+    a: "claude mcp add --transport http <ad> <url>"
+  - q: Claude Code'da MCP kapsamları (scope) nelerdir?
+    a: "local (varsayılan, yalnızca sen ve bu proje), project (.mcp.json ile ekip), user (bütün projelerin)."
+---
+import Callout from '../../../components/Callout.astro';
+import Takeaways from '../../../components/Takeaways.astro';
+import Check from '../../../components/Check.tsx';
+import Terminal from '../../../components/Terminal.astro';
+import LabChecklist from '../../../components/LabChecklist.tsx';
+
+<Callout type="mcp" title="Bu labda">
+Kütüphanelerin güncel belgelerini sunan **Context7** MCP sunucusunu Claude Code'a bağlayacak, bağlantıyı doğrulayacak ve modelin bu sunucunun araçlarını nasıl kullandığını izleyeceksin. Süre: yaklaşık 15 dakika. Her adımı bitirdikçe aşağıdaki listeden işaretle; hepsi bitince ders tamamlanmış sayılır.
+</Callout>
+
+## Neden Context7?
+
+Modellerin bilgisi eğitim verisinin kesildiği tarihte donar. Hızlı değişen kütüphanelerde (Astro, React, Supabase…) model eski bir API'yi önerebilir. Context7 sunucusu, bir kütüphanenin **güncel** belgelerinden ilgili parçaları getirir. Ücretsizdir, hesap gerektirmez ve uzak (HTTP) bir sunucu olduğu için kurulacak bir şey yoktur.
+
+## 1. Claude Code'u hazırla
+
+Claude Code kurulu değilse resmî kurulum sayfasındaki adımları izle, sonra sürümü kontrol et:
+
+<Terminal lines={["$ claude --version", "> 2.x.x (Claude Code)"]} />
+
+## 2. Sunucuyu ekle
+
+Bir proje klasörüne geç ve sunucuyu ekle:
+
+<Terminal lines={["$ claude mcp add --transport http context7 https://mcp.context7.com/mcp", "> Added HTTP MCP server context7 to local config"]} />
+
+Komutun parçaları: `--transport http` uzak bir sunucu olduğunu, `context7` senin vereceğin adı, son kısım da sunucunun adresini belirtir. Kapsam belirtmediğin için sunucu **local** kapsamda, yani yalnızca senin için ve yalnızca bu projede eklenir.
+
+## 3. Bağlantıyı doğrula
+
+<Terminal lines={["$ claude mcp list", "> Checking MCP server health…", "✓ context7: https://mcp.context7.com/mcp (HTTP) - ✓ Connected"]} />
+
+Çıktı sürüme göre biraz farklı görünebilir; önemli olan sunucunun **Connected** durumda olması. "Failed" görüyorsan internet bağlantını ve adresi kontrol et.
+
+## 4. Araçları incele ve kullan
+
+`claude` ile bir oturum başlat ve `/mcp` yaz. Context7'nin sunduğu araçları göreceksin: bir kütüphanenin kimliğini bulan **resolve-library-id** ve belgeleri sorgulayan **query-docs**. Şimdi şunu sor:
+
+<Terminal lines={["$ claude", "> Astro 7'de içerik koleksiyonu nasıl tanımlanır? Context7 kullan."]} />
+
+Modelin önce `resolve-library-id` ile Astro'nun kimliğini bulduğunu, sonra `query-docs` ile ilgili belge parçalarını getirdiğini izle. Claude Code araç çağrılarını gösterir ve gerekirse onay ister. Ders 4'te gördüğün `tools/call` mesajları tam olarak burada akıyor.
+
+## 5. Kapsamları dene (isteğe bağlı)
+
+Aynı sunucuyu ekibinle paylaşmak istersen **project** kapsamını kullan:
+
+<Terminal lines={["$ claude mcp add --transport http context7 --scope project https://mcp.context7.com/mcp", "> Added HTTP MCP server context7 to project config (.mcp.json)"]} />
+
+Bu komut, proje kökünde depoya eklenebilecek bir `.mcp.json` dosyası oluşturur:
+
+```json
+{
+  "mcpServers": {
+    "context7": { "type": "http", "url": "https://mcp.context7.com/mcp" }
+  }
+}
+```
+
+<Callout type="warn" title="Paylaşmadan önce">
+`.mcp.json` depoya girer: içine asla API anahtarı veya parola yazma. Gizli değer gereken sunucular için ortam değişkenleri ya da OAuth kullan. Güvenlik nedeniyle Claude Code, proje kapsamındaki bir sunucuyu ilk kez kullanmadan önce senden onay ister.
+</Callout>
+
+Denemen bittiyse fazladan eklediğin kaydı kaldırabilirsin: `claude mcp remove context7`.
+
+## Claude Code kullanmıyorsan
+
+Aynı sunucuyu **MCP Inspector** ile de deneyebilirsin. Node.js kuruluysa `npx @modelcontextprotocol/inspector` komutu bir web arayüzü açar. Taşıma olarak Streamable HTTP'yi seç, adres olarak `https://mcp.context7.com/mcp` yaz ve bağlan. Araç listesini görür, bir aracı elle çağırıp ham JSON-RPC yanıtını inceleyebilirsin.
+
+## Lab kontrol listesi
+
+<LabChecklist client:load id="mcp-giris-4" steps={[
+  "Claude Code kurulu, <code>claude --version</code> çalışıyor",
+  "<code>claude mcp add --transport http context7 …</code> ile sunucuyu ekledim",
+  "<code>claude mcp list</code> çıktısında context7 için <b>Connected</b> gördüm",
+  "<code>/mcp</code> ile resolve-library-id ve query-docs araçlarını gördüm",
+  "Modele bir kütüphane sorusu sordum ve araç çağrılarını izledim",
+]} />
+
+<Check client:visible
+  q="Sunucuyu yalnızca kendi bilgisayarındaki bütün projelerde kullanmak istiyorsun, ekiple paylaşmak istemiyorsun. Hangi kapsam doğru?"
+  o={["local", "project", "user", "global"]}
+  a={2}
+  e="user kapsamı sunucuyu senin bütün projelerinde kullanılabilir yapar ve depoya hiçbir şey yazmaz. local yalnızca mevcut proje, project ise .mcp.json ile ekip içindir."
+/>
+
+<Takeaways>
+- Ekle: `claude mcp add --transport http <ad> <url>`. Doğrula: `claude mcp list`. İncele: `/mcp`.
+- Kapsamlar: local (varsayılan), project (.mcp.json, ekip), user (bütün projelerin).
+- .mcp.json'a gizli değer yazma; uzak sunucularda yetkilendirme için OAuth'u (/mcp) kullan.
+</Takeaways>

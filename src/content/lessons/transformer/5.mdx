@@ -1,0 +1,70 @@
+---
+title: "Bloğun geri kalanı: FFN, residual, normalizasyon"
+minutes: 15
+summary: FFN'in parametre payı, residual yolun gradyan otobanı rolü, LayerNorm ve RMSNorm.
+cards:
+  - q: Pre-LN ve Post-LN formüllerini yaz.
+    a: "Pre-LN: x = x + F(LN(x)). Post-LN: x = LN(x + F(x))."
+  - q: RMSNorm, LayerNorm'dan neyi çıkarır?
+    a: Ortalamayı çıkarma adımını (ve beta'yı). Yalnızca kök ortalama kareye böler ve gamma ile ölçekler.
+---
+import LegacyBody from '../../../components/LegacyBody.astro';
+import Callout from '../../../components/Callout.astro';
+import Takeaways from '../../../components/Takeaways.astro';
+import Check from '../../../components/Check.tsx';
+
+<Callout type="info" title="Bu derste">
+Bir bloğu tamamlayan üç parçayı (FFN, residual bağlantı ve normalizasyon) ve modern modellerin bunlarda yaptığı değişiklikleri öğreneceksin. Sağdaki alıştırmada LayerNorm ve RMSNorm'u sıfırdan yazacaksın.
+</Callout>
+
+<LegacyBody id="transformer-4" />
+
+## Residual neden bu kadar önemli?
+
+Residual bağlantı `y = x + F(x)` biçimindedir. Türevine bak:
+
+<div class="formula">∂y/∂x = I + ∂F/∂x</div>
+
+Birim matris (I), gradyanın F ne kadar kötü olursa olsun geriye **en az bir kez, olduğu gibi** aktığını garanti eder. 80 bloklu bir modelde gradyan 80 F katmanından çarpılarak geçmek zorunda kalsaydı kaybolurdu (Modül 1'deki kaybolan gradyan sorunu). Residual yol ona bir "otoban" açar. Pre-LN düzeninde bu otobanın üzerinde hiçbir normalizasyon yoktur; derin modellerin kararlı eğitilebilmesinin ana nedeni budur.
+
+## Modern bloklarda neler değişti?
+
+<div class="tw">
+
+| Bileşen | Orijinal (2017) | Bugün sık görülen (Llama, Qwen, Mistral) |
+|---|---|---|
+| Normalizasyon yeri | Post-LN | Pre-LN |
+| Normalizasyon türü | LayerNorm | RMSNorm |
+| FFN aktivasyonu | ReLU | SwiGLU (kapılı, 3 matris) |
+| FFN genişliği | 4d | ≈ 8/3 · d (3 matris olduğu için parametre sayısı benzer kalır) |
+| Bias | Var | Çoğunlukla yok |
+
+</div>
+
+Örneğin Llama 2 7B'de d = 4096 ve FFN ara boyutu 11.008'dir (≈ 2,7d). SwiGLU'da üç matris olduğundan toplam FFN parametresi yine ≈ 8d² civarındadır.
+
+<Check client:visible
+  q="Blok başına 4d² attention ve 8d² FFN parametresi varsa, parametrelerin yaklaşık yüzde kaçı FFN'dedir?"
+  o={["%33", "%50", "%67", "%90"]}
+  a={2}
+  e="8d² / 12d² = 2/3 ≈ %67. Gömme tablosunu saymazsak modelin büyük kısmı FFN katmanlarındadır."
+/>
+
+## Sık yapılan hatalar
+
+- **Yanlış eksende normalize etmek.** LayerNorm her token'ı kendi içinde, yani son eksen (d) boyunca normalize eder; batch boyunca değil. BatchNorm ile karıştırma.
+- **Residual'ı normalizasyonun içine koymak.** Pre-LN'de `x + F(LN(x))`: toplama normalizasyonun **dışındadır**.
+- **Son normalizasyonu unutmak.** Pre-LN modellerde son bloktan sonra, LM head'den önce bir norm katmanı daha vardır.
+
+<Check client:visible
+  q="LayerNorm uygulanmış bir token vektörünün (gamma = 1, beta = 0) ortalaması ve standart sapması nedir?"
+  o={["0 ve 1", "1 ve 0", "Girdiyle aynı", "0 ve d"]}
+  a={0}
+  e="LayerNorm her token'ın d boyutlu vektörünü ortalaması 0, standart sapması 1 olacak şekilde ölçekler; sonra öğrenilen gamma ve beta uygulanır."
+/>
+
+<Takeaways>
+- FFN her token'a ayrı uygulanır ve parametrelerin ≈ %67'sini taşır.
+- Residual, gradyana bir otoban açar: ∂y/∂x = I + ∂F/∂x. Pre-LN bu yolu temiz tutar.
+- Modern bloklar: Pre-LN + RMSNorm + SwiGLU, çoğunlukla bias yok.
+</Takeaways>

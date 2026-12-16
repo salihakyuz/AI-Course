@@ -1,0 +1,64 @@
+---
+import AppShell from '../layouts/AppShell.astro';
+import Icon from './Icon.astro';
+import LegacyBody from './LegacyBody.astro';
+import CodeExercise from './CodeExercise.tsx';
+import { Outline, StepBar, DoneButton, ModuleProgress } from './LessonNav.tsx';
+import { EXERCISES } from '../data/exercises.js';
+import type { ModRef, LessonRef } from '../data/catalog';
+import { render, type CollectionEntry } from 'astro:content';
+
+interface Props { mod: ModRef; lesson: LessonRef; entry?: CollectionEntry<'lessons'>; active: string; next?: { href: string; label: string } }
+const { mod, lesson, entry, active, next } = Astro.props;
+const ex = (EXERCISES as any)[lesson.id];
+const exercise = ex ? { id: lesson.id, ...ex } : null;
+const { Content } = entry ? await render(entry) : { Content: null };
+const i = lesson.idx, prev = mod.lessons[i - 1], nxt = mod.lessons[i + 1];
+const isMcp = mod.track === 'mcp';
+const modLabel = `${isMcp ? 'MCP · ' : ''}Modül ${mod.no} · ${mod.title}`;
+const nextLink = nxt ? { href: nxt.href, label: 'Sonraki ders' } : next || { href: mod.href + '#sinav', label: 'Modül sınavına geç' };
+const lite = mod.lessons.map((l) => ({ id: l.id, title: l.title, href: l.href, n: l.n, minutes: l.minutes }));
+const minutes = entry?.data.minutes ?? lesson.minutes;
+---
+<AppShell title={`${mod.no}.${lesson.n} ${lesson.title}`} active={active} description={entry?.data.summary}>
+  <div class="lesson-wrap">
+    <header class="lesson-head">
+      <a class="icon-btn hide-m" href={mod.href} aria-label="Modül sayfasına dön"><Icon name="back" size={18} /></a>
+      <div class="t"><span class="faint small">{modLabel}</span><b>{mod.no}.{lesson.n} {lesson.title}</b></div>
+      <StepBar client:load ids={mod.lessons.map((l) => l.id)} current={lesson.id} />
+      <span class="faint small hide-m">Ders {lesson.n}/{mod.lessons.length}</span>
+      {prev && <a class="btn btn-secondary hide-m" href={prev.href}>Önceki</a>}
+      <a class={`btn ${isMcp ? 'btn-mcp' : 'btn-primary'}`} href={nextLink.href}>{nxt ? 'Sonraki' : 'Modül sonu'}<Icon name="arrow" size={16} /></a>
+    </header>
+    <div class={`lesson-body ${exercise ? 'has-ex' : ''}`}>
+      <aside class="outline" aria-label="Ders listesi">
+        <div class="stack" style="gap:8px;padding:0 4px 16px">
+          <span class="overline">{isMcp ? 'MCP · ' : ''}Modül {mod.no}</span>
+          <span class="h3">{mod.title}</span>
+          <ModuleProgress client:load ids={mod.lessons.map((l) => l.id)} quizKey={mod.quizKey} track={mod.track} />
+        </div>
+        <Outline client:load lessons={lite} current={lesson.id} modNo={mod.no} extra={[{ t: 'Alıştırmalar ve modül sınavı', h: mod.href + '#sinav', i: 'exam' }]} />
+      </aside>
+      <article class="article">
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">
+          <span class={`tag ${isMcp ? 'tag-mcp' : 'tag-accent'}`}>Ders {mod.no}.{lesson.n}</span>
+          <span class="tag"><Icon name="clock" size={13} />~{minutes} dk</span>
+          {exercise && <span class="tag tag-success"><Icon name="code" size={13} />Kod alıştırması</span>}
+          {lesson.lab && <span class="tag tag-warning"><Icon name="terminal" size={13} />Uygulamalı lab</span>}
+          {entry && <span class="tag tag-warning"><Icon name="sparkles" size={13} />Zenginleştirilmiş</span>}
+        </div>
+        <h1 class="h1" style="margin-bottom:20px">{lesson.title}</h1>
+        <div class="prose">
+          {Content ? <Content /> : <LegacyBody id={lesson.id} />}
+        </div>
+      </article>
+      {exercise && <aside class="workspace" aria-label="Kod çalışma alanı"><CodeExercise client:visible ex={exercise} /></aside>}
+      <div class="foot">
+        <div class="lesson-foot">
+          <DoneButton client:load id={lesson.id} next={nextLink.href} nextLabel={nextLink.label} />
+          {prev ? <a class="btn btn-ghost" href={prev.href}><Icon name="back" size={16} />{mod.no}.{prev.n} {prev.title}</a> : <a class="btn btn-ghost" href={mod.href}><Icon name="back" size={16} />Modül sayfası</a>}
+        </div>
+      </div>
+    </div>
+  </div>
+</AppShell>

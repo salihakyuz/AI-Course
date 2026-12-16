@@ -1,0 +1,8 @@
+---
+import Icon from './Icon.astro';
+interface Props { type?: 'tip' | 'info' | 'warn' | 'mcp' | 'ok'; title?: string }
+const { type = 'tip', title } = Astro.props;
+const map = { tip: ['', 'bulb'], info: ['info', 'info'], warn: ['danger', 'alert'], mcp: ['mcp', 'plug'], ok: ['ok', 'check'] } as const;
+const [cls, icon] = map[type];
+---
+<div class={`callout ${cls}`}><Icon name={icon} /><div>{title && <b>{title}</b>}<slot /></div></div>

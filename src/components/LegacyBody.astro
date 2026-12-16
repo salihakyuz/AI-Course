@@ -1,0 +1,18 @@
+---
+// Eski sürümden aktarılan ders gövdesi (HTML) ve kod örnekleri; kodlar derleme anında renklendirilir.
+import { codeToHtml } from 'shiki';
+import { MODS } from '../data/catalog';
+interface Props { id: string; code?: boolean }
+const { id, code = true } = Astro.props;
+const [modId, idx] = [id.slice(0, id.lastIndexOf('-')), +id.slice(id.lastIndexOf('-') + 1)];
+const L = (MODS as any[]).find((m) => m.id === modId)?.L[idx];
+if (!L) throw new Error('Ders bulunamadı: ' + id);
+const blocks = code ? await Promise.all((L.c || []).map(async (c: any) => ({ l: c.l, s: c.s, html: await codeToHtml(c.s, { lang: 'python', theme: 'github-dark-default' }) }))) : [];
+---
+<Fragment set:html={L.h} />
+{blocks.map((b) => (
+  <div class="codebox">
+    <div class="codebox-h"><span>{b.l}</span><button type="button" data-copy>Kopyala</button></div>
+    <Fragment set:html={b.html} />
+  </div>
+))}

@@ -1,0 +1,78 @@
+---
+title: Neden MCP?
+minutes: 10
+summary: N×M entegrasyon sorunu, MCP'nin ne olduğu ve ne olmadığı.
+cards:
+  - q: 5 yapay zeka uygulaması ve 20 aracı MCP olmadan ve MCP ile bağlamak kaç entegrasyon gerektirir?
+    a: "MCP olmadan 5 × 20 = 100 özel entegrasyon; MCP ile 5 istemci + 20 sunucu = 25 uygulama."
+  - q: MCP bir model ya da ajan çerçevesi midir?
+    a: Hayır. Uygulamaların araçları ve bağlamı keşfedip kullanmasını sağlayan açık bir iletişim protokolüdür.
+---
+import Callout from '../../../components/Callout.astro';
+import Takeaways from '../../../components/Takeaways.astro';
+import Check from '../../../components/Check.tsx';
+
+<Callout type="mcp" title="Bu derste">
+Model Context Protocol'ün (MCP) hangi sorunu çözmek için ortaya çıktığını, neyi standartlaştırdığını ve neyi standartlaştırmadığını öğreneceksin. Modülün sonunda gerçek bir MCP sunucusunu Claude Code'a bağlayacaksın.
+</Callout>
+
+Bir dil modeli tek başına yalnızca metin üretir. Bir dosyayı okuması, veritabanına sorgu atması, takvimine bakması ya da bir kütüphanenin güncel belgelerini getirmesi için **dış dünyaya bağlanması** gerekir. Ana eğitimin 8. modülünde bunu araç kullanımı (tool use) ile yaptık: modele araçların adını, açıklamasını ve parametre şemasını veriyoruz, model bir aracı çağırmaya karar veriyor, biz çalıştırıp sonucu geri veriyoruz.
+
+Sorun şu: bu bağlantıyı **her uygulama, her araç için ayrı ayrı** yazmak zorundayız.
+
+## N × M sorunu
+
+Beş yapay zeka uygulaması (bir sohbet arayüzü, bir IDE eklentisi, bir terminal ajanı, bir şirket içi asistan, bir otomasyon aracı) ve yirmi araç (GitHub, veritabanı, takvim, belge arama…) düşün.
+
+<div class="tw">
+
+| | MCP olmadan | MCP ile |
+|---|---|---|
+| Kim ne yazar? | Her uygulama her aracı kendi biçiminde entegre eder | Her uygulama bir MCP **istemcisi**, her araç bir MCP **sunucusu** yazar |
+| Gereken iş | 5 × 20 = **100** özel entegrasyon | 5 + 20 = **25** uygulama |
+| Yeni bir araç eklemek | 5 ayrı entegrasyon | 1 sunucu; bütün uygulamalarda çalışır |
+| Bakım | Bir API değişince 5 yer güncellenir | Yalnızca sunucu güncellenir |
+
+</div>
+
+Bu durumu USB-C'ye benzetebilirsin: her cihaza özel kablo yerine tek bir standart soket. MCP, yapay zeka uygulamalarıyla araçlar ve veri kaynakları arasındaki o standart sokettir.
+
+<Check client:visible
+  q="Ekibin 3 uygulamaya 12 araç bağlamak istiyor. MCP ile kaç bileşen yazmanız gerekir (istemci + sunucu)?"
+  o={["36", "15", "12", "3"]}
+  a={1}
+  e="3 istemci + 12 sunucu = 15. Üstelik bu uygulamalar MCP destekliyorsa istemciler zaten hazırdır; yalnızca eksik sunucuları yazarsınız."
+/>
+
+## MCP neyi standartlaştırır?
+
+MCP, Anthropic tarafından 2024'ün sonunda açık bir spesifikasyon olarak yayımlandı ve bugün pek çok yapay zeka uygulaması, IDE ve ajan çerçevesi tarafından destekleniyor. Standartlaştırdığı şeyler:
+
+- **Keşif:** Bir sunucu hangi araçları, kaynakları ve istemleri sunuyor? (`tools/list` gibi yöntemler)
+- **Çağırma:** Bir araç nasıl çalıştırılır ve sonucu hangi biçimde döner? (`tools/call`)
+- **Mesaj biçimi:** Bütün mesajlar JSON-RPC 2.0'dır.
+- **Taşıma:** Mesajlar yerel bir süreçle (stdio) veya ağ üzerinden (Streamable HTTP) taşınır.
+- **Yetkilendirme:** Uzak sunucular için OAuth tabanlı bir çerçeve.
+
+## MCP ne değildir?
+
+- **Bir model değildir.** Hangi modeli kullandığından bağımsızdır.
+- **Bir ajan çerçevesi değildir.** Ajan döngüsünü (düşün, araç çağır, gözlemle) sen veya uygulaman yönetir; MCP yalnızca araçların nasıl bulunup çağrılacağını tanımlar.
+- **Araç kullanımının (tool use) yerine geçmez.** Model yine aynı mekanizmayla araç çağırır. MCP, uygulamanın o araçları **nereden ve nasıl** aldığını standart hâle getirir.
+
+<Callout type="tip" title="Kendi deneyiminden">
+Bu kursun hazırlanmasında da MCP kullanıldı: güncel kütüphane belgeleri Context7 MCP sunucusundan, tasarım Figma MCP sunucusundan alındı. Laboratuvar dersinde aynı Context7 sunucusunu kendin bağlayacaksın.
+</Callout>
+
+<Check client:visible
+  q="Aşağıdakilerden hangisi MCP'nin kapsamında DEĞİLDİR?"
+  o={["Bir sunucunun hangi araçları sunduğunu keşfetmek", "Bir aracı çağırıp sonucunu almak", "Modelin bir sonraki adımda hangi aracı seçeceğine karar vermek", "Mesajları stdio veya HTTP üzerinden taşımak"]}
+  a={2}
+  e="Hangi aracın ne zaman çağrılacağına model (ve onu yöneten uygulama) karar verir. MCP yalnızca araçların nasıl sunulup çağrılacağını tanımlar."
+/>
+
+<Takeaways>
+- Sorun: N uygulama × M araç kadar özel entegrasyon. MCP bunu N + M'ye indirir.
+- MCP; keşfi, çağırmayı, mesaj biçimini (JSON-RPC 2.0), taşımayı ve yetkilendirmeyi standartlaştırır.
+- MCP bir model ya da ajan çerçevesi değildir; araç kullanımının üstünde duran ortak bir arayüzdür.
+</Takeaways>
