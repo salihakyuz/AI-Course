@@ -134,6 +134,19 @@ select{width:auto;min-height:44px}
 .res li{margin:6px 0}
 footer{color:var(--mut);font-size:14px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}}
+#auth{position:relative}
+#auth button,#auth summary{font:500 14px "Red Hat Text",system-ui,sans-serif;color:#fff;background:transparent;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 12px;min-height:36px;cursor:pointer}
+#auth summary{list-style:none;display:flex;align-items:center;gap:8px}
+#auth summary::-webkit-details-marker{display:none}
+#auth .dot{width:9px;height:9px;border-radius:50%;background:#9aa6c9}
+#auth .dot.ok{background:#4cd69a}#auth .dot.sync{background:#f5c542}#auth .dot.err{background:#ff7a80}
+#auth .menu{position:absolute;right:0;top:calc(100% + 6px);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;width:260px;box-shadow:0 10px 30px rgba(0,0,0,.3);z-index:20;display:grid;gap:6px}
+#auth .menu button{color:var(--ink);border-color:var(--line);text-align:left}
+#auth .menu button:hover{background:var(--panel)}
+#auth .menu .danger{color:var(--bad)}
+#auth .menu p{margin:0 0 4px;font-size:13px;color:var(--mut)}
+#auth .menu a{font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -144,11 +157,12 @@ footer{color:var(--mut);font-size:14px}
     <a class="brand" href="#yol-haritasi">Yapay zeka mimarisi kursu</a>
     <span id="ptxt" style="font-size:14px;color:#cfd8f5">İlerleme</span>
     <div class="pbar" aria-hidden="true"><i id="pfill" style="width:0"></i></div>
+    <div id="auth"></div>
   </div>
   <nav class="mods scroll" id="nav" aria-label="Bölümler"></nav>
 </header>
 <main id="app"><div class="band"><div class="in"><h1>Yapay zeka mimarisi kursu</h1><p>Yükleniyor…</p></div></div></main>
-<footer class="band"><div class="in">İlerlemen yalnızca bu tarayıcıda saklanır. Kod örnekleri Python 3.11+, PyTorch 2.x ve güncel Hugging Face kütüphaneleri için yazıldı; sürümler değiştikçe küçük API farkları olabilir.</div></footer>
+<footer class="band"><div class="in">İlerlemen bu tarayıcıda saklanır; GitHub ile giriş yaparsan cihazların arasında senkronize edilmek üzere bulutta da tutulur (<a href="#gizlilik">gizlilik</a>). Kod örnekleri Python 3.11+, PyTorch 2.x ve güncel Hugging Face kütüphaneleri için yazıldı; sürümler değiştikçe küçük API farkları olabilir.</div></footer>
 
 <script>
 {
@@ -989,7 +1003,131 @@ const RES=[
 const KEY="ai-kurs-v1";
 let S={done:{},quiz:{},exam:null,proj:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s)S=Object.assign(S,s)}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+if(!S.t)S.t={};   // öğe başına değişiklik zamanı: "d:<ders>" ve "p:<proje>" -> ms
+const localSave=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{localSave();schedulePush()};
+
+/* ---------- bulut senkronu (Supabase, isteğe bağlı) ---------- */
+const SB_URL="https://uimjgmjimycrrmyddhcb.supabase.co";
+const SB_KEY="sb_publishable_qbDaiLurOfHPI44ltTojoA_ADptcuuw"; // herkese açık anahtar; güvenlik RLS ile sağlanır
+const AKEY="ai-kurs-auth",PKEY="ai-kurs-pkce";
+let sess=null;try{sess=JSON.parse(localStorage.getItem(AKEY)||"null")}catch(e){}
+let syncState=sess?"sync":"off",syncMsg="",pushT=null,refreshing=null,syncing=null;
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+function setSess(s){sess=s;try{s?localStorage.setItem(AKEY,JSON.stringify(s)):localStorage.removeItem(AKEY)}catch(e){}if(!s){syncState="off";clearTimeout(pushT);pushT=null}authUI()}
+
+async function login(){
+  const v=b64u(crypto.getRandomValues(new Uint8Array(48)));
+  const ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)));
+  sessionStorage.setItem(PKEY,JSON.stringify({v,h:location.hash}));
+  location.href=`${SB_URL}/auth/v1/authorize?`+new URLSearchParams({provider:"github",redirect_to:location.origin+location.pathname,code_challenge:ch,code_challenge_method:"s256"});
+}
+async function tokenReq(grant,body){
+  const r=await fetch(`${SB_URL}/auth/v1/token?grant_type=${grant}`,{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(new Error(j.msg||j.error_description||j.message||("HTTP "+r.status)),{status:r.status});
+  const md=j.user?.user_metadata||{};
+  return {at:j.access_token,rt:j.refresh_token,exp:Date.now()+j.expires_in*1000,uid:j.user.id,name:md.user_name||md.preferred_username||md.name||"hesap"};
+}
+async function accessToken(){
+  if(!sess)throw new Error("Oturum yok");
+  if(Date.now()>sess.exp-60e3){
+    refreshing=refreshing||tokenReq("refresh_token",{refresh_token:sess.rt}).then(s=>{setSess(s);return s},e=>{if(e.status>=400&&e.status<500)setSess(null);throw e}).finally(()=>{refreshing=null});
+    await refreshing;
+  }
+  return sess.at;
+}
+async function api(path,opt={},retried){
+  const at=await accessToken();
+  const r=await fetch(SB_URL+path,{...opt,headers:{apikey:SB_KEY,Authorization:"Bearer "+at,"Content-Type":"application/json",...(opt.headers||{})}});
+  if(r.status===401&&!retried&&sess){sess.exp=0;return api(path,opt,true)}  // anahtarı yenileyip bir kez daha dene
+  if(!r.ok){const t=await r.text();let m;try{const j=JSON.parse(t);m=j.message||j.msg||j.error_description}catch(e){}throw new Error(m||t.slice(0,160)||("HTTP "+r.status))}
+  const t=await r.text();return t?JSON.parse(t):null;
+}
+
+// İki ilerleme kaydını birleştirir: ders/proje işaretlerinde en son değişiklik, sınavlarda en yüksek skor kazanır.
+function merge(a,b){
+  const ta=a.t||{},tb=b.t||{},o={done:{},quiz:{},exam:null,proj:{},t:{...ta}};
+  for(const [f,pre] of [["done","d:"],["proj","p:"]]){
+    const A=a[f]||{},B=b[f]||{};
+    for(const id of new Set([...Object.keys(A),...Object.keys(B)])){
+      const k=pre+id,useB=(tb[k]||0)>(ta[k]||0);
+      o[f][id]=useB?(B[id]??A[id]):(A[id]??B[id]);
+      o.t[k]=Math.max(ta[k]||0,tb[k]||0);
+    }
+  }
+  const qa=a.quiz||{},qb=b.quiz||{};
+  for(const id of new Set([...Object.keys(qa),...Object.keys(qb)]))o.quiz[id]=Math.max(qa[id]??-1,qb[id]??-1);
+  o.exam=a.exam==null?(b.exam??null):b.exam==null?a.exam:Math.max(a.exam,b.exam);
+  return o;
+}
+function schedulePush(){if(!sess)return;clearTimeout(pushT);pushT=setTimeout(sync,2000)}
+// Buluttaki kaydı çeker, yerel kayıtla birleştirir ve sonucu iki tarafa da yazar.
+function sync(rerender){
+  clearTimeout(pushT);pushT=null;
+  if(!sess)return Promise.resolve();
+  if(syncing)return syncing.then(()=>sync(rerender));
+  syncState="sync";authUI();
+  syncing=(async()=>{
+    try{
+      const rows=await api(`/rest/v1/progress?select=data&user_id=eq.${encodeURIComponent(sess.uid)}`);
+      const before=JSON.stringify(S);
+      if(rows&&rows[0]&&rows[0].data)S=merge(S,rows[0].data);
+      const changed=JSON.stringify(S)!==before;
+      if(changed)localSave();
+      await api("/rest/v1/progress",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:sess.uid,data:S,updated_at:new Date().toISOString()})});
+      syncState="ok";syncMsg="Son senkron: "+new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
+      if(changed&&rerender)route(true);
+    }catch(e){syncState=sess?"err":"off";syncMsg=sess?"Senkron başarısız: "+e.message:"";console.warn("senkron",e)}
+    finally{syncing=null;authUI()}
+  })();
+  return syncing;
+}
+async function logout(){
+  if(pushT)await sync();
+  try{await api("/auth/v1/logout?scope=local",{method:"POST"})}catch(e){}
+  setSess(null);
+}
+async function deleteAccount(){
+  if(!confirm("GitHub ile bağlı hesabın ve buluttaki ilerlemen kalıcı olarak silinecek. Bu tarayıcıdaki ilerleme kalır. Devam edilsin mi?"))return;
+  try{await api("/rest/v1/rpc/delete_me",{method:"POST",body:"{}"});setSess(null);syncMsg="";alert("Hesabın ve buluttaki verilerin silindi.")}
+  catch(e){alert("Silinemedi: "+e.message)}
+}
+function authUI(){
+  const el=document.getElementById("auth");if(!el)return;
+  if(!sess){el.innerHTML=`<button type="button" data-auth="in" title="İlerlemeni cihazlar arasında senkronize et">GitHub ile giriş</button>`;return}
+  const lbl={ok:"Senkronize",sync:"Senkronize ediliyor…",err:"Senkron hatası",off:""}[syncState];
+  const open=el.querySelector("details")?.open?" open":"";
+  el.innerHTML=`<details${open}><summary><span class="dot ${syncState}" aria-hidden="true"></span>${esc(sess.name)}<span class="sr">, ${lbl}</span></summary><div class="menu">
+<p><b>${lbl}</b>${syncMsg?"<br>"+esc(syncMsg):""}</p>
+<button type="button" data-auth="sync">Şimdi senkronize et</button>
+<button type="button" data-auth="out">Çıkış yap</button>
+<button type="button" data-auth="del" class="danger">Hesabımı ve bulut verilerimi sil</button>
+<a href="#gizlilik">Gizlilik</a></div></details>`;
+}
+document.getElementById("auth").addEventListener("click",e=>{
+  const b=e.target.closest("[data-auth]"),a=e.target.closest("a");
+  if(a){a.closest("details")?.removeAttribute("open");return}
+  if(!b)return;const k=b.dataset.auth;
+  if(k==="in")login().catch(err=>alert("Giriş başlatılamadı: "+err.message));
+  else if(k==="sync")sync(true);
+  else if(k==="out")logout();
+  else if(k==="del")deleteAccount();
+});
+document.addEventListener("click",e=>{const d=document.querySelector("#auth details[open]");if(d&&!d.contains(e.target))d.removeAttribute("open")});
+// Sekme gizlenirken bekleyen değişikliği hemen gönder.
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&pushT&&sess&&Date.now()<sess.exp-60e3){clearTimeout(pushT);pushT=null;fetch(SB_URL+"/rest/v1/progress",{method:"POST",keepalive:true,headers:{apikey:SB_KEY,Authorization:"Bearer "+sess.at,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:sess.uid,data:S,updated_at:new Date().toISOString()})}).catch(()=>{})}});
+
+// GitHub'dan dönüşte (?code=...) adresi temizle, kodu oturuma çevir.
+const authReturn=(()=>{
+  const q=new URLSearchParams(location.search),hq=new URLSearchParams(location.hash.slice(1));
+  const code=q.get("code"),err=q.get("error_description")||hq.get("error_description");
+  if(!code&&!err)return null;
+  let st={};try{st=JSON.parse(sessionStorage.getItem(PKEY)||"{}")}catch(e){}
+  sessionStorage.removeItem(PKEY);
+  history.replaceState(null,"",location.pathname+(st.h||""));
+  return {code,err,v:st.v};
+})();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const app=document.getElementById("app");
 const TOTAL_W=MODS.reduce((a,m)=>a+m.w,0);
@@ -1125,6 +1263,22 @@ function resView(){
 <tr><td>8</td><td>Kullandığın model sağlayıcısının araç kullanımı belgeleri ve MCP spesifikasyonu</td></tr></tbody></table></div></div></div>`;
 }
 
+function privView(){
+  return `<section class="band mhead"><div class="in"><h1>Gizlilik</h1><p style="font-size:18px;max-width:70ch">Kursu kullanmak için hesap gerekmez. Giriş yapmazsan hiçbir kişisel veri toplanmaz: ilerlemen yalnızca bu tarayıcının yerel depolamasında (localStorage) durur.</p></div></section>
+<div class="band"><div class="in">
+<h2>GitHub ile giriş yaparsan</h2>
+<ul>
+<li><b>Ne saklanır:</b> GitHub'ın paylaştığı profil bilgileri (kullanıcı adı, görünen ad, e-posta adresi, profil fotoğrafı bağlantısı) ve kurs ilerlemen (tamamlanan dersler, sınav skorları, proje durumları, bunların değişme zamanları).</li>
+<li><b>Ne için:</b> Yalnızca ilerlemeni cihazların arasında senkronize etmek için. Reklam, analitik ya da üçüncü taraflarla paylaşım yok.</li>
+<li><b>Nerede:</b> Supabase (Postgres) üzerinde, AB'de (İrlanda) barındırılan bir veritabanında. Her kullanıcı yalnızca kendi kaydını okuyabilir ve değiştirebilir (satır düzeyi güvenlik).</li>
+<li><b>Bu tarayıcıda:</b> Oturumu açık tutmak için erişim anahtarların yerel depolamada saklanır. Ortak bir bilgisayardaysan işin bitince çıkış yap.</li>
+<li><b>Silme:</b> Sağ üstteki hesap menüsünden “Hesabımı ve bulut verilerimi sil” ile hesabını ve buluttaki bütün ilerlemeni anında kalıcı olarak silebilirsin.</li>
+<li><b>İletişim:</b> Sorular ve talepler için <a href="https://github.com/salihakyuz/AI-Course/issues">GitHub üzerinden</a> ulaşabilirsin.</li>
+</ul>
+<p style="color:var(--mut);font-size:14px">Sayfa yazı tiplerini Google Fonts'tan yükler; bu sırada tarayıcın Google sunucularına bağlanır.</p>
+</div></div>`;
+}
+
 /* ---------- demos ---------- */
 function initAttn(){
   const T=["Kedi","balığı","yedi","çünkü","o","çok","açtı"];
@@ -1217,7 +1371,7 @@ function grade(key,qs){
 }
 
 /* ---------- router ---------- */
-function route(){
+function route(keepScroll){
   const h=(location.hash||"#yol-haritasi").slice(1);
   const m=MODS.find(x=>x.id===h);
   nav(m?m.id:["projeler","sinav","kaynaklar"].includes(h)?h:"yol-haritasi");
@@ -1225,14 +1379,15 @@ function route(){
   else if(h==="projeler")app.innerHTML=projView();
   else if(h==="sinav")app.innerHTML=examView();
   else if(h==="kaynaklar")app.innerHTML=resView();
+  else if(h==="gizlilik")app.innerHTML=privView();
   else app.innerHTML=home();
   progress();
-  window.scrollTo(0,0);
+  if(keepScroll!==true)window.scrollTo(0,0);
 }
 
 app.addEventListener("click",e=>{
   const t=e.target.closest("button,a");if(!t)return;
-  if(t.dataset.done){const id=t.dataset.done;S.done[id]=!S.done[id];save();t.classList.toggle("done",S.done[id]);t.textContent=S.done[id]?"Tamamlandı ✓":"Tamamlandı olarak işaretle";const a=app.querySelector(`[data-jump="${id}"]`);if(a)a.classList.toggle("d",S.done[id]);progress();}
+  if(t.dataset.done){const id=t.dataset.done;S.done[id]=!S.done[id];S.t["d:"+id]=Date.now();save();t.classList.toggle("done",S.done[id]);t.textContent=S.done[id]?"Tamamlandı ✓":"Tamamlandı olarak işaretle";const a=app.querySelector(`[data-jump="${id}"]`);if(a)a.classList.toggle("d",S.done[id]);progress();}
   else if(t.dataset.jump){e.preventDefault();const x=document.getElementById(t.dataset.jump);if(x)x.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}
   else if(t.dataset.copy){const c=document.getElementById("code-"+t.dataset.copy);navigator.clipboard?.writeText(c.textContent).then(()=>{t.textContent="Kopyalandı";setTimeout(()=>t.textContent="Kopyala",1500)}).catch(()=>{t.textContent="Kopyalanamadı"})}
   else if(t.dataset.grade){const k=t.dataset.grade;grade(k,k==="exam"?examQs:MODS.find(m=>m.id===k).Q)}
@@ -1244,9 +1399,19 @@ app.addEventListener("click",e=>{
     document.getElementById("examwrap").innerHTML=quizHTML(examQs,"exam");
   }
 });
-app.addEventListener("change",e=>{const s=e.target.closest("[data-proj]");if(s){S.proj[s.dataset.proj]=s.value;save()}});
-window.addEventListener("hashchange",route);
+app.addEventListener("change",e=>{const s=e.target.closest("[data-proj]");if(s){S.proj[s.dataset.proj]=s.value;S.t["p:"+s.dataset.proj]=Date.now();save()}});
+window.addEventListener("hashchange",()=>route());
 route();
+authUI();
+(async()=>{
+  if(authReturn){
+    if(authReturn.code&&authReturn.v){
+      try{setSess(await tokenReq("pkce",{auth_code:authReturn.code,code_verifier:authReturn.v}))}
+      catch(e){alert("Giriş tamamlanamadı: "+e.message)}
+    }else if(authReturn.err)alert("Giriş başarısız: "+authReturn.err);
+  }
+  if(sess)sync(true);
+})();
 }
 </script>
 </body>
