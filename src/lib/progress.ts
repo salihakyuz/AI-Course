@@ -150,6 +150,8 @@ export async function login(provider: Provider = 'github', next = location.pathn
   // Dönüş adresi her zaman sitenin köküdür (Supabase'te izinli adres); giriş sonrası kaldığın sayfaya dönülür.
   location.href = `${SB_URL}/auth/v1/authorize?` + new URLSearchParams({
     provider, redirect_to: location.origin + BASE + '/', code_challenge: ch, code_challenge_method: 's256',
+    // Sağlayıcı açık oturumla sessizce devam etmesin; her girişte hesap seçme ekranı gelsin.
+    prompt: 'select_account',
   });
 }
 async function tokenReq(grant: string, body: object): Promise<Sess> {
